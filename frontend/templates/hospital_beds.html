@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bed Management - DiagnosTwin AI</title>
+  <script>
+    if (!sessionStorage.getItem('diagnostwin_hospital_session_v2')) {
+      window.location.replace('/hospital');
+    }
+  </script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/hospital_hms.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    .beds-page-wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 1.5rem 1.4rem 3rem;
+    }
+    .beds-topbar {
+      background: #FFFFFF;
+      border: 1px solid #E5E9F0;
+      border-radius: 10px;
+      padding: 1rem 1.4rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+    .beds-topbar h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: #1E293B;
+      margin: 0;
+    }
+    .back-rose-btn {
+      background: #FFFFFF;
+      border: 1px solid #F4B8C4;
+      color: #BE4B6A;
+      padding: 0.45rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .back-rose-btn:hover {
+      background: #FFF1F4;
+      color: #9F1239;
+    }
+    .bed-svg-icon {
+      width: 34px;
+      height: 26px;
+      margin: 0 auto 0.35rem;
+      display: block;
+    }
+  </style>
+</head>
+<body class="hms-body">
+
+  <!-- Bed Detail / Allocate / Transfer / Discharge Modal -->
+  <div id="bedDetailModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 540px; width: 94%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <div>
+          <h3 id="bedModalTitle" style="font-size:1.2rem; font-weight:700;">Bed Details</h3>
+          <p id="bedModalSubtitle" style="font-size:0.82rem; color:#64748B;"></p>
+        </div>
+        <button type="button" onclick="closeModal('bedDetailModal')" class="hms-btn hms-btn-outline hms-btn-sm">✕ Close</button>
+      </div>
+      <div id="bedModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Add Bed Modal -->
+  <div id="addBedModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 420px; width: 92%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="font-size:1.15rem; font-weight:700;">+ Add New Bed</h3>
+        <button type="button" onclick="closeModal('addBedModal')" class="hms-btn hms-btn-outline hms-btn-sm">✕</button>
+      </div>
+      <form id="addBedForm">
+        <div class="form-group">
+          <label class="form-label" style="color:#334155;">Unique Bed ID (e.g. ICU-17, GW-21, PB-05, AC-05)</label>
+          <input type="text" id="newBedId" class="form-control" placeholder="PB-05" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="color:#334155;">Bed Category</label>
+          <select id="newBedWard" class="form-control"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="color:#334155;">Initial Status</label>
+          <select id="newBedStatus" class="form-control">
+            <option value="Available">Available</option>
+            <option value="Reserved">Reserved</option>
+            <option value="Maintenance">Maintenance</option>
+          </select>
+        </div>
+        <div id="addBedError" style="color:#DC2626; font-size:0.82rem; margin-bottom:0.8rem;"></div>
+        <button type="submit" class="hms-btn hms-btn-primary" style="width:100%;">Create Bed</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Bed Category Modal -->
+  <div id="addCategoryModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 420px; width: 92%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="font-size:1.15rem; font-weight:700;">+ Add Bed Category</h3>
+        <button type="button" onclick="closeModal('addCategoryModal')" class="hms-btn hms-btn-outline hms-btn-sm">✕</button>
+      </div>
+      <form id="addCategoryForm">
+        <div class="form-group">
+          <label class="form-label" style="color:#334155;">Category Name</label>
+          <input type="text" id="newCatName" class="form-control" placeholder="e.g. Step-Down HDU" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="color:#334155;">Description</label>
+          <input type="text" id="newCatDesc" class="form-control" placeholder="Clinical purpose">
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="color:#334155;">Acuity Level</label>
+          <select id="newCatAcuity" class="form-control">
+            <option value="Critical">Critical</option>
+            <option value="Moderate">Moderate</option>
+            <option value="Standard">Standard</option>
+          </select>
+        </div>
+        <div id="addCatError" style="color:#DC2626; font-size:0.82rem; margin-bottom:0.8rem;"></div>
+        <button type="submit" class="hms-btn hms-btn-primary" style="width:100%;">Save Category</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="beds-page-wrap">
+
+    <!-- Top White Header Bar (Matches Reference Image 1) -->
+    <div class="beds-topbar">
+      <h1>Bed Management</h1>
+      <div style="display:flex; gap:0.55rem; align-items:center; flex-wrap:wrap;">
+        <button type="button" onclick="openModal('addCategoryModal')" class="hms-btn hms-btn-outline hms-btn-sm">+ Add Category</button>
+        <button type="button" onclick="openModal('addBedModal')" class="hms-btn hms-btn-blue hms-btn-sm">+ Add Bed</button>
+        <a href="/hospital" class="back-rose-btn">Back</a>
+      </div>
+    </div>
+
+    <!-- 4 Colored Stat Cards (Matches Reference Image 1) -->
+    <div class="bed-kpi-grid">
+      <div class="bed-kpi-card bed-kpi-blue">
+        <div><div class="bed-kpi-label">Total Beds</div><div id="kpiTotalBeds" class="bed-kpi-val">0</div></div>
+        <div class="bed-kpi-icon">🛏️</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-red">
+        <div><div class="bed-kpi-label">Total Allotted</div><div id="kpiTotalOccupied" class="bed-kpi-val">0</div></div>
+        <div class="bed-kpi-icon">🏥</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-green">
+        <div><div class="bed-kpi-label">Allotted Today</div><div id="kpiAllottedToday" class="bed-kpi-val">0</div></div>
+        <div class="bed-kpi-icon">👤+</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-cyan">
+        <div><div class="bed-kpi-label">Discharged Today</div><div id="kpiDischargedToday" class="bed-kpi-val">0</div></div>
+        <div class="bed-kpi-icon">👤-</div>
+      </div>
+    </div>
+
+    <!-- Bed Category Sections -->
+    <div id="bedCategoriesContainer"></div>
+
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script>
+    function openModal(id) { document.getElementById(id)?.classList.add('active'); }
+    function closeModal(id) { document.getElementById(id)?.classList.remove('active'); }
+
+    function bedSvg(color) {
+      return `
+        <svg class="bed-svg-icon" viewBox="0 0 36 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 22V6M3 16H33V22M33 16V11C33 9.34315 31.6569 8 30 8H15V16M9 12.5C10.3807 12.5 11.5 11.3807 11.5 10C11.5 8.61929 10.3807 7.5 9 7.5C7.61929 7.5 6.5 8.61929 6.5 10C6.5 11.3807 7.61929 12.5 9 12.5Z" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="15" y="9" width="16" height="6" rx="1.5" fill="${color}" fill-opacity="0.22"/>
+        </svg>
+      `;
+    }
+
+    async function loadBedPage() {
+      const [overview, cats, bedsRes] = await Promise.all([
+        API.getHospitalOverview(),
+        API.getBedCategories(),
+        API.getBeds('All', 'All', '')
+      ]);
+      const sum = overview.summary || {};
+      document.getElementById('kpiTotalBeds').textContent = sum.total_beds || 0;
+      document.getElementById('kpiTotalOccupied').textContent = sum.occupied_beds || 0;
+      document.getElementById('kpiAllottedToday').textContent = sum.allotted_today || 0;
+      document.getElementById('kpiDischargedToday').textContent = sum.discharged_today || 0;
+
+      const wardSel = document.getElementById('newBedWard');
+      if (wardSel) wardSel.innerHTML = cats.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+
+      const allBeds = bedsRes.beds || [];
+      const container = document.getElementById('bedCategoriesContainer');
+      container.innerHTML = '';
+
+      cats.forEach(cat => {
+        const catBeds = allBeds.filter(b => b.ward_type.toLowerCase() === cat.name.toLowerCase());
+        const sec = document.createElement('div');
+        sec.className = 'bed-category-section';
+
+        const cardsHtml = catBeds.length === 0
+          ? '<div style="color:#64748B; font-size:0.84rem; padding:0.5rem;">No beds in this category yet. Click + Add Bed.</div>'
+          : catBeds.map(bed => {
+              const st = bed.status.toLowerCase();
+              const iconColor = st === 'available' ? '#16A34A' : (st === 'occupied' ? '#DC2626' : (st === 'reserved' ? '#CA8A04' : '#2563EB'));
+              const statusLabel = bed.status === 'Maintenance' ? 'Under Maintenance' : bed.status;
+              return `
+                <div class="ref1-bed-card ref1-bed-${st}" onclick="openBedModal('${bed.id}')">
+                  ${bedSvg(iconColor)}
+                  <div class="ref1-bed-id">${bed.id}</div>
+                  <span class="ref1-bed-badge badge-${st}">${statusLabel}</span>
+                  ${bed.status === 'Occupied' ? `<div class="ref1-bed-sub"><strong>${bed.patient_name || ''}</strong><br>${bed.assigned_doctor_name || ''}</div>` : ''}
+                </div>
+              `;
+            }).join('');
+
+        sec.innerHTML = `
+          <div class="bed-category-header">
+            <div class="bed-category-title">${cat.name} Beds (${cat.total || 0})</div>
+            <div class="bed-category-pills">
+              <span class="count-pill-green">● Available: ${cat.available || 0}</span>
+              <span class="count-pill-red">● Occupied: ${cat.occupied || 0}</span>
+              ${!['ICU', 'General Ward', 'Private', 'AC Ward'].includes(cat.name)
+                ? `<button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="removeCategory('${cat.id}')">Remove</button>` : ''}
+            </div>
+          </div>
+          <div class="ref1-bed-grid">${cardsHtml}</div>
+        `;
+        container.appendChild(sec);
+      });
+    }
+
+    window.openBedModal = async function(bedId) {
+      const res = await API.getBeds('All', 'All', '');
+      const bed = (res.beds || []).find(b => b.id === bedId);
+      if (!bed) return;
+      document.getElementById('bedModalTitle').textContent = `Bed ${bed.id} • ${bed.ward_type}`;
+      document.getElementById('bedModalSubtitle').textContent = `${bed.floor_location || bed.ward_type} • Status: ${bed.status}`;
+      const body = document.getElementById('bedModalBody');
+
+      if (bed.status === 'Occupied') {
+        const availTargets = (res.beds || []).filter(b => b.status === 'Available' && b.id !== bed.id);
+        body.innerHTML = `
+          <div style="background:#F8FAFC; padding:0.9rem; border-radius:10px; border:1px solid #E2E8F0; margin-bottom:1rem; font-size:0.85rem; line-height:1.6;">
+            <div><strong>Patient:</strong> ${bed.patient_name} (${bed.patient_age || '--'}y)</div>
+            <div><strong>Condition:</strong> ${bed.patient_condition || '--'}</div>
+            <div><strong>Assigned Doctor:</strong> ${bed.assigned_doctor_name || '--'}</div>
+            <div><strong>Assigned Nurse:</strong> ${bed.assigned_nurse || '--'}</div>
+          </div>
+          <div style="margin-bottom:0.9rem;">
+            <strong style="font-size:0.84rem;">Transfer to Another Bed:</strong>
+            <div style="display:flex; gap:0.5rem; margin-top:0.4rem;">
+              <select id="trTarget" class="form-control">${availTargets.map(t => `<option value="${t.id}">${t.id} (${t.ward_type})</option>`).join('')}</select>
+              <button type="button" class="hms-btn hms-btn-blue hms-btn-sm" onclick="doTransfer('${bed.id}')" ${availTargets.length ? '' : 'disabled'}>Transfer</button>
+            </div>
+          </div>
+          <button type="button" class="hms-btn hms-btn-primary" style="width:100%;" onclick="doDischarge('${bed.id}')">Discharge Patient & Release Bed</button>
+        `;
+      } else {
+        body.innerHTML = `
+          <div style="background:#F8FAFC; padding:0.9rem; border-radius:10px; border:1px solid #E2E8F0; margin-bottom:1rem; font-size:0.85rem; line-height:1.6;">
+            <div><strong>Bed ID:</strong> ${bed.id}</div>
+            <div><strong>Category:</strong> ${bed.ward_type}</div>
+            <div><strong>Location:</strong> ${bed.floor_location || bed.ward_type}</div>
+            <div><strong>Status:</strong> ${bed.status}</div>
+          </div>
+          <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+            <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="setBedStatus('${bed.id}', 'Available')">Green: Available</button>
+            <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="setBedStatus('${bed.id}', 'Reserved')">Yellow: Reserved</button>
+            <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="setBedStatus('${bed.id}', 'Maintenance')">Blue: Maintenance</button>
+            <button type="button" class="hms-btn hms-btn-danger hms-btn-sm" onclick="delBed('${bed.id}')">Delete Bed</button>
+          </div>
+        `;
+      }
+      openModal('bedDetailModal');
+    };
+
+    window.setBedStatus = async function(id, status) {
+      await API.updateBedStatus(id, status, 'hospital_admin');
+      closeModal('bedDetailModal');
+      await loadBedPage();
+    };
+    window.delBed = async function(id) {
+      if (!confirm(`Delete bed ${id}?`)) return;
+      await API.deleteBed(id);
+      closeModal('bedDetailModal');
+      await loadBedPage();
+    };
+    window.doTransfer = async function(id) {
+      const target = document.getElementById('trTarget').value;
+      await API.transferBed(id, { target_bed_id: target, staff_username: 'hospital_admin', auth_confirmed: true });
+      closeModal('bedDetailModal');
+      await loadBedPage();
+    };
+    window.doDischarge = async function(id) {
+      await API.dischargeBed(id, { notes: 'Discharged from Bed Management', staff_username: 'hospital_admin', auth_confirmed: true });
+      closeModal('bedDetailModal');
+      await loadBedPage();
+    };
+    window.removeCategory = async function(catId) {
+      if (!confirm('Remove this category?')) return;
+      await API.deleteBedCategory(catId);
+      await loadBedPage();
+    };
+
+    document.getElementById('addBedForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await API.createBed({
+          bed_id: document.getElementById('newBedId').value.trim(),
+          ward_type: document.getElementById('newBedWard').value,
+          status: document.getElementById('newBedStatus').value
+        });
+        closeModal('addBedModal');
+        e.target.reset();
+        await loadBedPage();
+      } catch (err) { document.getElementById('addBedError').textContent = err.message; }
+    });
+
+    document.getElementById('addCategoryForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await API.createBedCategory({
+          name: document.getElementById('newCatName').value.trim(),
+          description: document.getElementById('newCatDesc').value.trim(),
+          acuity_level: document.getElementById('newCatAcuity').value
+        });
+        closeModal('addCategoryModal');
+        e.target.reset();
+        await loadBedPage();
+      } catch (err) { document.getElementById('addCatError').textContent = err.message; }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadBedPage);
+  </script>
+</body>
+</html>

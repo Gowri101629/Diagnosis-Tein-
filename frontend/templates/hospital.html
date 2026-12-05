@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospital Digital Twin - DiagnosTwin AI</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=11">
+  <link rel="stylesheet" href="/static/css/hospital_hms.css?v=11">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=SF+Mono&display=swap" rel="stylesheet">
+  <script src="/static/js/theme.js?v=11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="hms-body">
+
+  <!-- Login Modal (Strict ID & Password Gatekeeper) -->
+  <div id="loginModal" class="modal-overlay active" style="background: linear-gradient(135deg, rgba(11, 18, 36, 0.68), rgba(15, 23, 42, 0.76)), url('/static/images/hospital_login_bg.jpg') center / cover no-repeat;">
+    <div class="modal-card" style="max-width: 440px; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.14);">
+      <div style="text-align: center; margin-bottom: 1.2rem;">
+        <div style="width: 48px; height: 48px; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 12px; margin: 0 auto 0.7rem; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">🔒</div>
+        <h3 style="color: #0F172A; font-size: 1.35rem; font-weight: 700;">Hospital Digital Twin Login</h3>
+        <p style="color: #64748B; font-size: 0.84rem; margin-top: 0.2rem;">Authorized ID & Password Required</p>
+      </div>
+      <form id="hospitalLoginForm">
+        <div class="form-group">
+          <label class="form-label" for="loginUsername" style="color:#334155;">Login ID</label>
+          <input type="text" id="loginUsername" class="form-control" placeholder="Enter your Hospital Login ID" required autofocus>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="loginPassword" style="color:#334155;">Password</label>
+          <input type="password" id="loginPassword" class="form-control" placeholder="Enter your Password" required>
+        </div>
+        <div id="loginError" style="color: #DC2626; font-size: 0.82rem; margin-bottom: 0.8rem; min-height: 18px;"></div>
+        <button type="submit" class="hms-btn hms-btn-primary" style="width: 100%; padding: 0.72rem;">
+          Authenticate & Open Hospital Twin &rarr;
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- System Validation Test Suite Modal -->
+  <div id="testSuiteModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 780px; width: 95%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <div>
+          <h3 style="font-size:1.2rem; font-weight:700;">🧪 DiagnosTwin 8-Point Validation Suite</h3>
+          <p style="font-size:0.82rem; color:#64748B;">Empirical verification of AI, forecasting, simulation, and RBAC</p>
+        </div>
+        <button id="closeTestSuiteBtn" class="hms-btn hms-btn-outline hms-btn-sm">✕ Close</button>
+      </div>
+      <div style="background:#F8FAFC; padding:0.8rem 1rem; border-radius:10px; margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center; border:1px solid #E2E8F0;">
+        <div>Overall Status: <strong id="testSuiteOverallStatus">Idle</strong></div>
+        <button id="runTestsAgainBtn" class="hms-btn hms-btn-primary hms-btn-sm">↻ Re-run Suite</button>
+      </div>
+      <div style="max-height:360px; overflow-y:auto;">
+        <table class="twin-table">
+          <thead>
+            <tr><th>Test & Scenario</th><th>Input</th><th>Expected</th><th>Actual</th><th>Result</th></tr>
+          </thead>
+          <tbody id="testSuiteResultsBody">
+            <tr><td colspan="5" style="text-align:center;">Click Re-run Suite to execute tests.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bed Detail / Allocation / Change Bed / Transfer / Discharge Modal -->
+  <div id="bedDetailModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 560px; width: 94%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <div>
+          <h3 id="bedModalTitle" style="font-size:1.2rem; font-weight:700;">Bed Details</h3>
+          <p id="bedModalSubtitle" style="font-size:0.82rem; color:#64748B;"></p>
+        </div>
+        <button type="button" id="closeBedModalBtn" class="hms-btn hms-btn-outline hms-btn-sm">✕ Close</button>
+      </div>
+      <div id="bedModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Add Bed Modal -->
+  <div id="addBedModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 420px; width: 92%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="font-size:1.15rem; font-weight:700;">+ Add New Hospital Bed</h3>
+        <button type="button" id="closeAddBedModalBtn" class="hms-btn hms-btn-outline hms-btn-sm">✕</button>
+      </div>
+      <form id="addBedForm">
+        <div class="form-group">
+          <label class="form-label" for="newBedId" style="color:#334155;">Unique Bed ID (e.g. ICU-17, GW-21, PB-05, AC-05)</label>
+          <input type="text" id="newBedId" class="form-control" placeholder="ICU-17" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="newBedWard" style="color:#334155;">Bed Category</label>
+          <select id="newBedWard" class="form-control">
+            <option value="ICU">ICU</option>
+            <option value="General Ward">General Ward</option>
+            <option value="Private">Private</option>
+            <option value="AC Ward">AC Ward</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="newBedStatus" style="color:#334155;">Initial Status</label>
+          <select id="newBedStatus" class="form-control">
+            <option value="Available">Available</option>
+            <option value="Reserved">Reserved</option>
+            <option value="Maintenance">Maintenance</option>
+          </select>
+        </div>
+        <div id="addBedError" style="color:#DC2626; font-size:0.82rem; margin-bottom:0.8rem;"></div>
+        <button type="submit" class="hms-btn hms-btn-primary" style="width:100%;">Create Bed</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Bed Category Modal -->
+  <div id="addCategoryModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 420px; width: 92%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="font-size:1.15rem; font-weight:700;">+ Add Bed Category</h3>
+        <button type="button" id="closeAddCatModalBtn" class="hms-btn hms-btn-outline hms-btn-sm">✕</button>
+      </div>
+      <form id="addCategoryForm">
+        <div class="form-group">
+          <label class="form-label" for="newCatName" style="color:#334155;">Category Name (e.g. Step-Down HDU)</label>
+          <input type="text" id="newCatName" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="newCatDesc" style="color:#334155;">Description</label>
+          <input type="text" id="newCatDesc" class="form-control" placeholder="Clinical purpose & equipment">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="newCatAcuity" style="color:#334155;">Acuity Level</label>
+          <select id="newCatAcuity" class="form-control">
+            <option value="Critical">Critical</option>
+            <option value="Moderate">Moderate</option>
+            <option value="Standard">Standard</option>
+          </select>
+        </div>
+        <div id="addCatError" style="color:#DC2626; font-size:0.82rem; margin-bottom:0.8rem;"></div>
+        <button type="submit" class="hms-btn hms-btn-primary" style="width:100%;">Save Category</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Doctor Profile / Schedule Modal -->
+  <div id="doctorProfileModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 500px; width: 94%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 id="docModalTitle" style="font-size:1.2rem; font-weight:700;">Doctor Profile & Schedule</h3>
+        <button type="button" id="closeDocModalBtn" class="hms-btn hms-btn-outline hms-btn-sm">✕ Close</button>
+      </div>
+      <div id="docModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Main HMS App Shell (Hidden until authenticated) -->
+  <div id="hmsAppShell" class="hms-layout" style="display: none;">
+
+    <!-- Left Navigation Sidebar -->
+    <aside class="hms-sidebar">
+      <a href="/" class="hms-brand">
+        <div class="hms-brand-logo">DT</div>
+        <div>
+          <div class="hms-brand-title">DiagnosTwin AI</div>
+          <div class="hms-brand-sub">Hospital Digital Twin</div>
+        </div>
+      </a>
+
+      <nav class="hms-nav" id="hmsSidebarNav">
+        <button type="button" class="hms-nav-item active" data-view="dashboard">📊 Dashboard</button>
+        <button type="button" class="hms-nav-item" data-view="doctors">👨‍⚕️ Doctors</button>
+        <button type="button" class="hms-nav-item" data-view="patients">🧑‍🤝‍🧑 Patients</button>
+        <button type="button" class="hms-nav-item" data-view="appointments">📅 Appointments</button>
+        <button type="button" class="hms-nav-item" data-view="departments">🏢 Departments</button>
+        <button type="button" class="hms-nav-item" data-view="beds">🛏️ Bed Management</button>
+        <button type="button" class="hms-nav-item" data-view="reviews">
+          <span>🧠 AI Diagnosis Reviews</span>
+          <span id="pendingReviewBadge" class="hms-nav-badge">1</span>
+        </button>
+        <button type="button" class="hms-nav-item" data-view="reports">📈 Reports</button>
+        <button type="button" class="hms-nav-item" data-view="settings">⚙️ Settings</button>
+      </nav>
+
+      <div class="hms-sidebar-footer">
+        <div class="hms-user-pill">
+          <div class="hms-user-avatar" id="sidebarAvatar">AD</div>
+          <div style="min-width:0;">
+            <div id="loggedUserName" style="font-size:0.82rem; font-weight:700; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">hospital_admin</div>
+            <div id="loggedUserRole" style="font-size:0.7rem; color:#10B981; font-weight:700;">ADMIN</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.4rem;">
+          <a href="/" class="hms-btn hms-btn-outline hms-btn-sm" style="flex:1;">← Home</a>
+          <a href="/patient" class="hms-btn hms-btn-outline hms-btn-sm" style="flex:1;">Patient Twin</a>
+        </div>
+        <button id="logoutBtn" type="button" class="hms-btn hms-btn-outline hms-btn-sm" style="width:100%;">🔒 Lock / Switch Role</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="hms-main">
+
+      <!-- Top Header Bar -->
+      <header class="hms-topbar">
+        <input type="text" id="globalSearchInput" class="hms-search-input" placeholder="🔍 Search patients, doctors, beds, or assessments...">
+        <div class="hms-topbar-actions">
+          <button type="button" class="theme-toggle-btn" onclick="DiagnosTwinTheme.toggle()" aria-label="Toggle Theme" style="padding:0.38rem 0.75rem; font-size:0.78rem;">
+            <span class="theme-icon">🌙</span>
+            <span class="theme-text">Dark Mode</span>
+          </button>
+          <span id="todayDateLabel" style="font-size:0.8rem; color:#64748B; background:#F8FAFC; padding:0.4rem 0.75rem; border-radius:8px; border:1px solid #E2E8F0;">Today</span>
+          <button type="button" class="hms-btn hms-btn-primary hms-btn-sm" onclick="switchHmsView('reports')">📊 Generate Report</button>
+          <button type="button" id="openTestSuiteBtn" class="hms-btn hms-btn-outline hms-btn-sm">🧪 Test Suite</button>
+
+          <!-- Notification Bell (Reference Image 2) -->
+          <button type="button" id="notifBellBtn" class="hms-btn hms-btn-outline hms-btn-sm" style="position:relative;">
+            🔔 <span id="notifUnreadCount" style="background:#EF4444; color:#fff; border-radius:999px; padding:0.05rem 0.4rem; font-size:0.68rem;">0</span>
+          </button>
+
+          <div id="notifDropdown" class="notif-dropdown">
+            <div class="notif-header">
+              <span>Notifications</span>
+              <button type="button" onclick="markAllNotifsRead()" style="background:none; border:none; color:#065F46; font-size:0.75rem; font-weight:700; cursor:pointer;">Mark all read</button>
+            </div>
+            <div id="notifList" class="notif-list"></div>
+          </div>
+        </div>
+      </header>
+
+      <main class="hms-content">
+
+        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="hms-view active">
+          <!-- Top 4 Hospital Digital Twin KPIs -->
+          <div class="bed-kpi-grid">
+            <div class="bed-kpi-card bed-kpi-blue" onclick="switchHmsView('beds')" style="cursor:pointer;">
+              <div>
+                <div class="bed-kpi-label">ICU Occupancy</div>
+                <div class="bed-kpi-val"><span id="icuOccupied">0</span> / <span id="icuTotal">0</span></div>
+                <div style="font-size:0.75rem; opacity:0.9;"><span id="icuAvail">0</span> free • <span id="icuVent">6</span> vents</div>
+              </div>
+              <div class="bed-kpi-icon">🛏️</div>
+            </div>
+            <div class="bed-kpi-card bed-kpi-red" onclick="switchHmsView('beds')" style="cursor:pointer;">
+              <div>
+                <div class="bed-kpi-label">General Ward Occupied</div>
+                <div class="bed-kpi-val"><span id="kpiGenOccupied">0</span> / <span id="kpiGenTotal">0</span></div>
+                <div style="font-size:0.75rem; opacity:0.9;"><span id="kpiGenAvail">0</span> available beds</div>
+              </div>
+              <div class="bed-kpi-icon">🏥</div>
+            </div>
+            <div class="bed-kpi-card bed-kpi-green" onclick="switchHmsView('doctors')" style="cursor:pointer;">
+              <div>
+                <div class="bed-kpi-label">Doctors & Nurses Ready</div>
+                <div class="bed-kpi-val"><span id="statActiveDoctors">0</span> Dr • <span id="statAvailNurses">0</span> RN</div>
+                <div style="font-size:0.75rem; opacity:0.9;">Active on duty now</div>
+              </div>
+              <div class="bed-kpi-icon">👨‍⚕️</div>
+            </div>
+            <div class="bed-kpi-card bed-kpi-cyan" onclick="switchHmsView('reviews')" style="cursor:pointer;">
+              <div>
+                <div class="bed-kpi-label">Emergency & AI Reviews</div>
+                <div class="bed-kpi-val"><span id="statTotalAdmitted">0</span> <span style="font-size:1rem;">Admitted</span></div>
+                <div style="font-size:0.75rem; opacity:0.9;"><span id="statEmergencyPatients">0</span> ER • <span id="dashPendingReviews">1</span> AI pending</div>
+              </div>
+              <div class="bed-kpi-icon">🧠</div>
+            </div>
+          </div>
+
+          <!-- Hidden compatibility counters -->
+          <span id="statTotalBeds" style="display:none;">0</span>
+          <span id="statAvailBeds" style="display:none;">0</span>
+          <span id="statVentilators" style="display:none;">0</span>
+
+          <!-- Complete 14-Step Patient Assessment -> AI Bed & Doctor Allocation Workflow -->
+          <div class="hms-card" id="admissionWorkflowSection">
+            <div class="hms-card-header">
+              <div>
+                <div class="hms-card-title">🩺 Intelligent Patient Admission & AI Triage Workflow</div>
+                <div style="font-size:0.8rem; color:#64748B;">IoT / Manual Vitals &rarr; AI Assessment &rarr; Bed Choice &rarr; Doctor Choice &rarr; Staff Confirmation &rarr; Doctor Review</div>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                <select id="admSyncPatientSelect" class="form-control" style="width:auto; padding:0.35rem 0.65rem; font-size:0.8rem;" title="Select Patient from Patient Portal"></select>
+                <button type="button" id="syncPatientPortalBtn" class="hms-btn hms-btn-primary hms-btn-sm">↻ Sync Patient Portal</button>
+                <button type="button" id="fillCriticalPresetBtn" class="hms-btn hms-btn-outline hms-btn-sm">⚡ Critical ICU Demo</button>
+                <button type="button" id="fillModeratePresetBtn" class="hms-btn hms-btn-outline hms-btn-sm">⚡ General Ward Demo</button>
+                <button type="button" id="resetAdmissionBtn" class="hms-btn hms-btn-outline hms-btn-sm">↺ Reset</button>
+              </div>
+            </div>
+
+            <form id="admissionAssessmentForm">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">Patient Name</label>
+                  <input type="text" id="admPatientName" class="form-control" placeholder="e.g. Rajesh Kumar" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">Age</label>
+                  <input type="number" id="admPatientAge" class="form-control" value="58" min="0" max="120" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">Gender</label>
+                  <select id="admPatientGender" class="form-control"><option>Male</option><option>Female</option><option>Other</option></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">Condition</label>
+                  <input type="text" id="admCondition" class="form-control" placeholder="e.g. Acute Chest Pain" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">Heart Rate (bpm)</label>
+                  <input type="number" id="admHr" class="form-control" value="124" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">SpO2 (%)</label>
+                  <input type="number" id="admSpo2" class="form-control" value="88" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">BP Systolic</label>
+                  <input type="number" id="admBpSys" class="form-control" value="172" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">BP Diastolic</label>
+                  <input type="number" id="admBpDia" class="form-control" value="102" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">Temp (°C)</label>
+                  <input type="number" step="0.1" id="admTemp" class="form-control" value="38.2" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="color:#334155;">Emergency Priority</label>
+                  <select id="admSeverityOverride" class="form-control">
+                    <option value="Auto" selected>Auto (AI Assess)</option>
+                    <option value="High">High (Critical)</option>
+                    <option value="Medium">Medium (Moderate)</option>
+                    <option value="Low">Low (Stable)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="color:#334155;">Symptoms & Medical History</label>
+                <input type="text" id="admSymptoms" class="form-control" placeholder="e.g. Chest pain radiating to left arm, shortness of breath, history of hypertension" required>
+              </div>
+              <button type="submit" class="hms-btn hms-btn-primary">Step 2–4: Run Preliminary AI Assessment &rarr;</button>
+            </form>
+
+            <!-- Step 3–8 Output Panel -->
+            <div id="assessmentResultPanel" style="display:none; margin-top:1.25rem; padding:1.15rem; border-radius:12px; background:#F8FAFC; border:1px solid #E2E8F0;">
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.8rem; margin-bottom:0.6rem;">
+                <div>
+                  <span id="assessSeverityBadge" class="risk-badge risk-critical">Critical</span>
+                  <strong id="assessPrelimDx" style="margin-left:0.5rem; font-size:0.98rem; color:#0F172A;"></strong>
+                </div>
+                <span style="font-size:0.8rem; color:#475569;">Score: <strong id="assessScoreVal">0</strong>/100 • <strong id="assessPriorityVal"></strong></span>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.7rem; margin-bottom:0.8rem; font-size:0.82rem;">
+                <div style="background:#fff; padding:0.7rem; border-radius:8px; border:1px solid #E2E8F0;">
+                  <strong>Abnormalities:</strong> <span id="assessAbnormalText"></span>
+                </div>
+                <div style="background:#fff; padding:0.7rem; border-radius:8px; border:1px solid #E2E8F0;">
+                  <strong>Recommended Dept & Spec:</strong> <span id="assessDeptSpecText"></span>
+                </div>
+                <div style="background:#fff; padding:0.7rem; border-radius:8px; border:1px solid #E2E8F0;">
+                  <strong>Care Pathway:</strong> <span id="assessPathwayText"></span>
+                </div>
+              </div>
+              <p style="font-size:0.76rem; color:#B45309; background:#FEF3C7; padding:0.45rem 0.75rem; border-radius:6px; margin-bottom:1rem;">
+                ⚠️ Preliminary AI Assessment (Simulation Only) — NOT a confirmed medical diagnosis. Doctor review and authorized staff approval are required.
+              </p>
+
+              <!-- Step 4–5: AI Bed Recommendation + Patient Choice -->
+              <div style="background:#FFFFFF; padding:1rem; border-radius:10px; border:1px solid #E2E8F0; margin-bottom:1rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem;">
+                  <div>
+                    <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; color:#2563EB;">AI BED RECOMMENDATION</div>
+                    <div style="font-size:1rem; font-weight:700; color:#0F172A;" id="aiBedRecSummary">Recommended Bed: --</div>
+                    <div style="font-size:0.82rem; color:#475569;" id="assessReasonText"></div>
+                  </div>
+                  <div style="display:flex; gap:0.5rem;">
+                    <button type="button" id="acceptAiBedBtn" class="hms-btn hms-btn-primary hms-btn-sm">✓ ACCEPT AI RECOMMENDATION</button>
+                    <button type="button" id="changeBedBtn" class="hms-btn hms-btn-outline hms-btn-sm">⇄ CHANGE BED</button>
+                  </div>
+                </div>
+                <div id="changeBedPicker" style="display:none; margin-top:0.9rem; padding-top:0.8rem; border-top:1px solid #E2E8F0;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                    <strong style="font-size:0.84rem;">Select Another Available Bed (Suitability Checked):</strong>
+                    <div style="display:flex; gap:0.35rem;">
+                      <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadWorkflowBeds('ICU')">ICU</button>
+                      <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadWorkflowBeds('General Ward')">General Ward</button>
+                      <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadWorkflowBeds('Private')">Private</button>
+                      <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadWorkflowBeds('AC Ward')">AC Ward</button>
+                    </div>
+                  </div>
+                  <div id="workflowBedsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(125px, 1fr)); gap:0.5rem;"></div>
+                  <div id="bedSuitabilityWarning" style="display:none; margin-top:0.6rem; padding:0.6rem 0.8rem; border-radius:8px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; font-size:0.8rem;"></div>
+                </div>
+              </div>
+
+              <!-- Step 6–7: AI Doctor Recommendation + Patient Choice -->
+              <div style="background:#FFFFFF; padding:1rem; border-radius:10px; border:1px solid #E2E8F0; margin-bottom:1rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem;">
+                  <div>
+                    <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; color:#10B981;">AI DOCTOR RECOMMENDATION</div>
+                    <div style="font-size:1rem; font-weight:700; color:#0F172A;" id="aiDocRecSummary">Doctor: --</div>
+                    <div style="font-size:0.82rem; color:#475569;" id="aiDocRecReason"></div>
+                  </div>
+                  <div style="display:flex; gap:0.5rem;">
+                    <button type="button" id="acceptAiDocBtn" class="hms-btn hms-btn-primary hms-btn-sm">✓ ACCEPT RECOMMENDED DOCTOR</button>
+                    <button type="button" id="changeDocBtn" class="hms-btn hms-btn-outline hms-btn-sm">⇄ CHANGE DOCTOR</button>
+                  </div>
+                </div>
+                <div id="changeDocPicker" style="display:none; margin-top:0.9rem; padding-top:0.8rem; border-top:1px solid #E2E8F0;">
+                  <div id="workflowDoctorsList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:0.65rem;"></div>
+                </div>
+              </div>
+
+              <!-- Step 8: Staff Confirmation -->
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.8rem;">
+                <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.84rem; color:#334155;">
+                  <input type="checkbox" id="admStaffAuthCheck" checked>
+                  <span>Authorized Staff Approval Confirmed (<strong id="admStaffNameLabel">hospital_admin</strong>) — Bed: <strong id="selectedBedLabel">--</strong> | Doctor: <strong id="selectedDoctorSummary">--</strong></span>
+                </label>
+                <button type="button" id="confirmAdmissionBtn" class="hms-btn hms-btn-blue">Step 8–14: Confirm Admission & Send to Doctor Review &rarr;</button>
+              </div>
+              <div id="admissionStatusMsg" style="margin-top:0.6rem; font-size:0.85rem;"></div>
+            </div>
+          </div>
+
+          <!-- What-If Simulation Sandbox (Part 7) -->
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">🔮 Hospital Digital Twin What-If Simulation (Non-Destructive)</div>
+              <button id="resetSimBtn" type="button" class="hms-btn hms-btn-outline hms-btn-sm">↺ Reset</button>
+            </div>
+            <div class="preset-bar" style="margin-bottom: 1rem;">
+              <button type="button" class="preset-pill" onclick="applySimPreset('er10')">🚨 10 Emergency Patients</button>
+              <button type="button" class="preset-pill" onclick="applySimPreset('icuFull')">🛏️ ICU Bed Shortage</button>
+              <button type="button" class="preset-pill" onclick="applySimPreset('doc2')">👨‍⚕️ 2 Doctors Unavailable</button>
+              <button type="button" class="preset-pill" onclick="applySimPreset('icu30')">📈 Occupancy +30%</button>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1.4rem;">
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
+                <div class="slider-group"><div class="slider-label"><span>New ICU Admissions:</span><span id="simIcuPatientsVal">4</span></div><input type="range" id="simIcuPatients" min="0" max="20" value="4"></div>
+                <div class="slider-group"><div class="slider-label"><span>Emergency Surge:</span><span id="simErSurgeVal">15</span></div><input type="range" id="simErSurge" min="0" max="80" step="5" value="15"></div>
+                <div class="slider-group"><div class="slider-label"><span>Staff Absenteeism (%):</span><span id="simStaffCutVal">0</span>%</div><input type="range" id="simStaffCut" min="0" max="50" step="5" value="0"></div>
+                <div class="slider-group"><div class="slider-label"><span>General &rarr; ICU Conversions:</span><span id="simBedConvertVal">0</span></div><input type="range" id="simBedConvert" min="0" max="15" value="0"></div>
+                <div class="slider-group"><div class="slider-label"><span>Doctors Unavailable:</span><span id="simDocCutVal">0</span></div><input type="range" id="simDocCut" min="0" max="8" value="0"></div>
+                <div class="slider-group" style="margin-bottom:0;"><div class="slider-label"><span>ICU Demand Increase (%):</span><span id="simIcuDemandPctVal">0</span>%</div><input type="range" id="simIcuDemandPct" min="0" max="60" step="5" value="0"></div>
+              </div>
+              <div>
+                <div class="metric-grid" style="margin-top:0; margin-bottom:0.9rem;">
+                  <div class="metric-pill"><div class="metric-pill-label">Proj. ICU Occ</div><div id="simIcuRate" class="metric-pill-val">91%</div></div>
+                  <div class="metric-pill"><div class="metric-pill-label">Free ICU Beds</div><div id="simIcuAvail" class="metric-pill-val">2</div></div>
+                  <div class="metric-pill"><div class="metric-pill-label">Exhaustion</div><div id="simTimeToExhaust" class="metric-pill-val" style="font-size:0.95rem;">3.0 hrs</div></div>
+                  <div class="metric-pill"><div class="metric-pill-label">Nurse Ratio</div><div id="simNurseRatio" class="metric-pill-val" style="font-size:0.95rem;">1:1.4</div></div>
+                </div>
+                <ul id="simWarningsList" class="feature-list" style="margin-bottom:0.6rem;"></ul>
+                <ul id="simRecommendationsList" class="feature-list"></ul>
+              </div>
+            </div>
+            <div style="height:220px; margin-top:1.2rem;"><canvas id="simComparisonChart"></canvas></div>
+          </div>
+
+          <!-- Integrated Patient Bridge -->
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">🔗 Live IoT Patient Risk-to-Resource Bridge</div>
+              <button id="refreshBridgeBtn" type="button" class="hms-btn hms-btn-outline hms-btn-sm">↻ Sync IoT Patient</button>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem;">
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
+                <h4 id="bridgePatientName" style="margin-bottom:0.3rem;">Jonathan Reynolds (P-101)</h4>
+                <span id="bridgePatientRisk" class="risk-badge risk-normal">Normal</span>
+                <div id="bridgePatientVitals" style="font-size:0.8rem; color:#64748B; margin-top:0.4rem;"></div>
+              </div>
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0; font-size:0.85rem;">
+                <div><strong>Priority:</strong> <span id="bridgeTriagePriority">--</span></div>
+                <div><strong>Target Unit:</strong> <span id="bridgeRecommendedUnit">--</span></div>
+                <div><strong>O2 Plan:</strong> <span id="bridgeOxygen">--</span></div>
+                <div><strong>Lead:</strong> <span id="bridgePhysician">--</span></div>
+              </div>
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0; font-size:0.84rem;">
+                <strong>Action Plan:</strong>
+                <p id="bridgeActionPlan" style="margin-top:0.3rem; color:#334155;"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: BED MANAGEMENT (REFERENCE IMAGE 1) ==================== -->
+        <section id="view-beds" class="hms-view">
+          <div class="hms-card" style="padding:1rem 1.35rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem;">
+            <div>
+              <h2 style="font-size:1.3rem; font-weight:700; color:#0F172A; margin:0;">Bed Management</h2>
+              <span style="font-size:0.8rem; color:#64748B;">Manage ICU, General Ward, Private, and AC Ward bed categories & live allocation</span>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <button type="button" id="openAddCatModalBtn" class="hms-btn hms-btn-outline hms-btn-sm">+ Add Category</button>
+              <button type="button" id="openAddBedModalBtn" class="hms-btn hms-btn-blue hms-btn-sm">+ Add Bed</button>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="switchHmsView('dashboard')">Back</button>
+            </div>
+          </div>
+
+          <!-- 4 Colored Stat Cards (Reference Image 1) -->
+          <div class="bed-kpi-grid">
+            <div class="bed-kpi-card bed-kpi-blue">
+              <div><div class="bed-kpi-label">Total Beds</div><div id="ref1TotalBeds" class="bed-kpi-val">0</div></div>
+              <div class="bed-kpi-icon">🛏️</div>
+            </div>
+            <div class="bed-kpi-card bed-kpi-red">
+              <div><div class="bed-kpi-label">Total Occupied</div><div id="ref1TotalOcc" class="bed-kpi-val">0</div></div>
+              <div class="bed-kpi-icon">🏥</div>
+            </div>
+            <div class="bed-kpi-card bed-kpi-green">
+              <div><div class="bed-kpi-label">Allotted Today</div><div id="ref1AllottedToday" class="bed-kpi-val">0</div></div>
+              <div class="bed-kpi-icon">👤+</div>
+            </div>
+            <div class="bed-kpi-card bed-kpi-cyan">
+              <div><div class="bed-kpi-label">Discharged Today</div><div id="ref1DischargedToday" class="bed-kpi-val">0</div></div>
+              <div class="bed-kpi-icon">👤-</div>
+            </div>
+          </div>
+
+          <!-- Search & Status Filter -->
+          <div class="hms-card" style="padding:0.9rem 1.2rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+            <input type="text" id="bedSearchInput" class="form-control" placeholder="🔍 Search beds, patients, or doctors..." style="flex:2; min-width:200px;">
+            <select id="bedStatusFilter" class="form-control" style="flex:1; min-width:160px;">
+              <option value="All">All Statuses</option>
+              <option value="Available">Green – Available</option>
+              <option value="Occupied">Red – Occupied</option>
+              <option value="Reserved">Yellow – Reserved</option>
+              <option value="Maintenance">Blue – Under Maintenance</option>
+            </select>
+            <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadBedCategoriesView()">↻ Refresh</button>
+          </div>
+
+          <!-- Dynamic Bed Category Sections (ICU, General Ward, Private, AC Ward) -->
+          <div id="bedCategoriesContainer"></div>
+        </section>
+
+        <!-- ==================== VIEW 3: DOCTORS MANAGEMENT (REFERENCE IMAGE 2) ==================== -->
+        <section id="view-doctors" class="hms-view">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem; margin-bottom:1rem;">
+            <div>
+              <h2 style="font-size:1.4rem; font-weight:700; color:#0F172A; margin:0;">Doctors Management</h2>
+              <span id="doctorResultsCount" style="font-size:0.82rem; color:#64748B;">Loading doctors...</span>
+            </div>
+            <button type="button" class="hms-btn hms-btn-primary" onclick="switchHmsView('dashboard')">+ Assign Doctor in Admission</button>
+          </div>
+
+          <!-- 4 Doctor Statistic Cards (Reference Image 2) -->
+          <div class="doc-kpi-grid">
+            <div class="doc-kpi-card"><div class="doc-kpi-label">Total Doctors</div><div id="docKpiTotal" class="doc-kpi-num">0</div></div>
+            <div class="doc-kpi-card"><div class="doc-kpi-label">Available Now</div><div id="docKpiAvail" class="doc-kpi-num" style="color:#16A34A;">0</div></div>
+            <div class="doc-kpi-card"><div class="doc-kpi-label">Currently Busy / Surgery</div><div id="docKpiBusy" class="doc-kpi-num" style="color:#2563EB;">0</div></div>
+            <div class="doc-kpi-card"><div class="doc-kpi-label">On Leave / Off Duty</div><div id="docKpiLeave" class="doc-kpi-num" style="color:#64748B;">0</div></div>
+          </div>
+
+          <!-- Search & Multi-Filter Bar -->
+          <div class="hms-card" style="padding:1rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:0.7rem;">
+            <input type="text" id="doctorSearchInput" class="form-control" placeholder="🔍 Search name or specialization...">
+            <select id="docFilterAvail" class="form-control" onchange="loadDoctors()">
+              <option value="All">All Availability</option>
+              <option value="On Duty">Available (On Duty)</option>
+              <option value="In Surgery">In Surgery</option>
+              <option value="On Call">Busy / On Call</option>
+              <option value="Off Duty">On Leave / Off Duty</option>
+            </select>
+            <select id="docFilterDept" class="form-control" onchange="loadDoctors()">
+              <option value="All">All Departments</option>
+              <option value="Cardiology">Cardiology</option>
+              <option value="Neurology">Neurology</option>
+              <option value="Pulmonology">Pulmonology</option>
+              <option value="Emergency Medicine">Emergency Medicine</option>
+              <option value="Orthopedics">Orthopedics</option>
+              <option value="General Medicine">General Medicine</option>
+              <option value="Nephrology">Nephrology</option>
+              <option value="Pediatrics">Pediatrics</option>
+            </select>
+            <select id="docFilterExp" class="form-control" onchange="loadDoctors()">
+              <option value="0">Any Experience</option>
+              <option value="10">10+ Years</option>
+              <option value="15">15+ Years</option>
+            </select>
+            <select id="docFilterShift" class="form-control" onchange="loadDoctors()">
+              <option value="All">All Shifts</option>
+              <option value="Morning">Morning / Day Shift</option>
+              <option value="Emergency">Emergency / Rapid</option>
+              <option value="Night">Night / Next Shift</option>
+            </select>
+          </div>
+
+          <!-- 2-Column Doctor Profile Cards -->
+          <div id="doctorsGrid" class="ref2-doctor-grid"></div>
+        </section>
+
+        <!-- ==================== VIEW 4: AI DIAGNOSIS REVIEWS (PART 6) ==================== -->
+        <section id="view-reviews" class="hms-view">
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div>
+                <div class="hms-card-title">🧠 Doctor AI Diagnosis Review Dashboard</div>
+                <div style="font-size:0.82rem; color:#64748B;">Review preliminary AI assessments, add clinical diagnosis, order tests, and finalize treatment plans.</div>
+              </div>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadAiReviews()">↻ Refresh Queue</button>
+            </div>
+            <div id="aiReviewsList" style="display:flex; flex-direction:column; gap:1rem;"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: PATIENTS ==================== -->
+        <section id="view-patients" class="hms-view">
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">📡 Connected Patient Digital Twins (ESP32 / IoT Telemetry)</div>
+              <a href="/patient" class="hms-btn hms-btn-primary hms-btn-sm">Open Patient IoT Portal &rarr;</a>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="twin-table">
+                <thead><tr><th>Patient</th><th>Age/Sex</th><th>HR</th><th>SpO2</th><th>BP</th><th>Twin Risk</th><th>Last Sync</th></tr></thead>
+                <tbody id="monitoredPatientsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">📋 Recent Twin Readings Log</div>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadRecentTwinReadingsLog()">↻ Refresh</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="twin-table">
+                <thead><tr><th>Time</th><th>HR</th><th>SpO2</th><th>Temp</th><th>BP</th><th>Weight</th><th>Risk</th></tr></thead>
+                <tbody id="hospitalReadingsLogBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hms-card">
+            <div class="hms-card-title" style="margin-bottom:0.8rem;">📋 Patient Admissions, Transfers & Discharges</div>
+            <div style="overflow-x:auto;">
+              <table class="twin-table">
+                <thead><tr><th>Patient</th><th>Condition & Severity</th><th>Ward & Bed</th><th>Assigned Doctor & Nurse</th><th>Status</th><th>Timestamp / Notes</th></tr></thead>
+                <tbody id="admissionsHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hms-card">
+            <div class="hms-card-title" style="margin-bottom:0.8rem;">🚨 Triage Intake Queue</div>
+            <div style="overflow-x:auto;">
+              <table class="twin-table">
+                <thead><tr><th>Patient</th><th>Symptom</th><th>Triage</th><th>Assigned Ward</th><th>Status</th></tr></thead>
+                <tbody id="triageTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: APPOINTMENTS ==================== -->
+        <section id="view-appointments" class="hms-view">
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">📅 Schedule New Appointment</div>
+            </div>
+            <form id="newAppointmentForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.8rem; align-items:end;">
+              <div><label class="form-label" style="color:#334155;">Patient Name</label><input type="text" id="apptPatient" class="form-control" required></div>
+              <div><label class="form-label" style="color:#334155;">Doctor</label><select id="apptDoctorSelect" class="form-control"></select></div>
+              <div><label class="form-label" style="color:#334155;">Date & Time</label><input type="text" id="apptTime" class="form-control" placeholder="2026-11-28 15:30" required></div>
+              <div><label class="form-label" style="color:#334155;">Reason</label><input type="text" id="apptReason" class="form-control" placeholder="Follow-up consult"></div>
+              <button type="submit" class="hms-btn hms-btn-primary">Schedule</button>
+            </form>
+          </div>
+          <div class="hms-card">
+            <div class="hms-card-title" style="margin-bottom:0.8rem;">Scheduled Appointments</div>
+            <div style="overflow-x:auto;">
+              <table class="twin-table">
+                <thead><tr><th>Patient</th><th>Doctor</th><th>Department</th><th>Time</th><th>Reason</th><th>Status</th></tr></thead>
+                <tbody id="appointmentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 7: DEPARTMENTS ==================== -->
+        <section id="view-departments" class="hms-view">
+          <div class="hms-card">
+            <div class="hms-card-title" style="margin-bottom:0.9rem;">🏢 Hospital Clinical Departments</div>
+            <div id="departmentsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:1rem;"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 8: REPORTS ==================== -->
+        <section id="view-reports" class="hms-view">
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div>
+                <div class="hms-card-title">📋 AI Diagnosis Review &amp; Treatment Reports</div>
+                <div style="font-size:0.8rem; color:#64748B;">Complete clinical reports after AI Diagnosis Review, including vitals, final physician diagnosis, and treatment administered.</div>
+              </div>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadClinicalReports()">↻ Refresh Reports</button>
+            </div>
+            <div id="clinicalReportsContainer" style="display:flex; flex-direction:column; gap:1rem;">
+              <div style="color:#64748B; font-size:0.85rem;">Loading clinical reports...</div>
+            </div>
+          </div>
+
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">📈 Hospital Resource Demand Forecasting (6h–24h)</div>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadForecast()">↻ Recalculate</button>
+            </div>
+            <div class="metric-grid" style="margin-bottom:1rem;">
+              <div class="metric-pill"><div class="metric-pill-label">24h ICU Peak</div><div id="forecastIcuPeak" class="metric-pill-val">--</div></div>
+              <div class="metric-pill"><div class="metric-pill-label">Expected Discharges</div><div id="forecastDischarges" class="metric-pill-val">--</div></div>
+              <div class="metric-pill"><div class="metric-pill-label">Staffing Need</div><div id="forecastNurseGap" class="metric-pill-val">--</div></div>
+              <div class="metric-pill"><div class="metric-pill-label">ICU Exhaustion</div><div id="forecastExhaustTime" class="metric-pill-val">--</div></div>
+            </div>
+            <div style="height:240px;"><canvas id="demandForecastChart"></canvas></div>
+          </div>
+
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">⚖️ Simulation-Based Decision Comparison Matrix</div>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadScenarioComparison()">↻ Compare</button>
+            </div>
+            <div style="background:#F8FAFC; padding:0.8rem 1rem; border-radius:10px; margin-bottom:0.9rem; border:1px solid #E2E8F0;">
+              <strong id="recommendedStrategyTitle">Evaluating...</strong>
+              <div id="recommendedStrategyRationale" style="font-size:0.83rem; color:#475569;"></div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="twin-table">
+                <thead><tr><th>Strategy</th><th>Score</th><th>ICU Occ</th><th>Bottlenecks</th><th>Nurse Ratio</th><th>Benefit</th><th>Tradeoff</th></tr></thead>
+                <tbody id="comparisonMatrixBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hms-card">
+            <div class="hms-card-header">
+              <div class="hms-card-title">🛡️ Security & RBAC Audit Logs</div>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="loadAuditLogs()">↻ Refresh</button>
+            </div>
+            <div style="overflow-x:auto; max-height:260px;">
+              <table class="twin-table">
+                <thead><tr><th>Timestamp</th><th>Role</th><th>User</th><th>Action</th><th>Resource</th><th>Status</th></tr></thead>
+                <tbody id="auditLogsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 9: SETTINGS (USER ROLES) ==================== -->
+        <section id="view-settings" class="hms-view">
+          <div class="hms-card">
+            <div class="hms-card-title" style="margin-bottom:0.8rem;">🔐 User Roles & Access Permissions</div>
+            <p style="font-size:0.84rem; color:#64748B; margin-bottom:1rem;">Switch active role to preview RBAC permissions across Admin, Doctor, Nurse, and Patient views.</p>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem;">
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
+                <strong>ADMIN</strong>
+                <p style="font-size:0.78rem; color:#64748B; margin:0.4rem 0;">Full hospital management, bed categories, admissions, transfers, discharges & simulations.</p>
+                <button type="button" class="hms-btn hms-btn-primary hms-btn-sm" onclick="quickRoleLogin('hospital_admin', 'twin@hospital2026')">Switch to ADMIN</button>
+              </div>
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
+                <strong>DOCTOR</strong>
+                <p style="font-size:0.78rem; color:#64748B; margin:0.4rem 0;">Patient details, AI diagnosis reviews (Approve/Modify/Reject), & treatment plans.</p>
+                <button type="button" class="hms-btn hms-btn-blue hms-btn-sm" onclick="quickRoleLogin('doctor', 'doctor123')">Switch to DOCTOR</button>
+              </div>
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
+                <strong>NURSE</strong>
+                <p style="font-size:0.78rem; color:#64748B; margin:0.4rem 0;">Assigned patients, bed occupancy monitoring, & nursing care responsibilities.</p>
+                <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="quickRoleLogin('nurse', 'nurse123')">Switch to NURSE</button>
+              </div>
+              <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
+                <strong>PATIENT</strong>
+                <p style="font-size:0.78rem; color:#64748B; margin:0.4rem 0;">View personal AI assessment, recommended bed/doctor, and request suitable changes.</p>
+                <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="quickRoleLogin('patient', 'patient123')">Switch to PATIENT</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/api.js?v=18"></script>
+  <script src="/static/js/hospital.js?v=16"></script>
+</body>
+</html>

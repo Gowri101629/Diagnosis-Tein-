@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DIAGNOSTWIN AI - Healthcare Digital Twin System</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=11">
+  <link rel="stylesheet" href="/static/css/hospital_hms.css?v=12">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=SF+Mono&display=swap" rel="stylesheet">
+  <script src="/static/js/theme.js?v=11"></script>
+</head>
+<body class="hms-body">
+
+  <div class="hms-layout">
+    <!-- Main Workspace -->
+    <div class="hms-main">
+      <header class="hms-topbar">
+        <div class="hms-topbar-title" style="font-weight:700; font-size:1.05rem; color:#0F172A;">
+          DIAGNOSTWIN AI — Patient & Hospital Digital Twin Ecosystem
+        </div>
+        <div class="hms-topbar-actions">
+          <button type="button" class="theme-toggle-btn" onclick="DiagnosTwinTheme.toggle()" aria-label="Toggle Theme" style="padding:0.38rem 0.75rem; font-size:0.78rem;">
+            <span class="theme-icon">🌙</span>
+            <span class="theme-text">Dark Mode</span>
+          </button>
+          <a href="/patient" class="hms-btn hms-btn-primary hms-btn-sm">Launch Patient Twin &rarr;</a>
+          <a href="/hospital" class="hms-btn hms-btn-blue hms-btn-sm">Hospital Twin &rarr;</a>
+        </div>
+      </header>
+
+      <main class="hms-content">
+        <!-- Hero Banner Card -->
+        <div class="hms-card" style="text-align:center; padding:1.8rem 1.5rem;">
+          <div style="display:inline-block; background:#ECFDF5; color:#065F46; font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:1.4px; padding:0.3rem 0.85rem; border-radius:999px; margin-bottom:0.75rem;">
+            Virtual Twin Telemetry & Predictive Operations
+          </div>
+          <h1 style="font-size:2.1rem; font-weight:800; color:#0F172A; margin-bottom:0.6rem;">
+            DIAGNOSTWIN AI <span class="hero-subtitle" style="font-size:inherit; font-weight:inherit; font-family:inherit; color:inherit;">Patient &amp; Hospital Digital Twin</span>
+          </h1>
+          <p style="font-size:0.95rem; color:#64748B; max-width:740px; margin:0 auto;">
+            An integrated dual digital twin ecosystem connecting continuous patient-side biometric tracking,
+            voice AI risk analytics, and real-time hospital operational resource simulations.
+          </p>
+        </div>
+
+        <!-- Portal Selection Cards -->
+        <div class="portal-grid" style="margin-top:0; margin-bottom:1.5rem;">
+          <!-- Portal Card 1: Patient Digital Twin -->
+          <div class="portal-card-visual" style="background:#FFFFFF; border:1px solid #E5E9F0; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+            <div class="portal-image-container">
+              <img src="/static/images/patient_twin.jpg" alt="Patient Digital Twin">
+              <div class="portal-badge" style="background:#FFFFFF; color:#0F172A; border:1px solid #E2E8F0;">Patient Portal</div>
+            </div>
+            <div class="portal-content-body">
+              <h3 style="font-family:'Inter',sans-serif; font-size:1.35rem; font-weight:700;">Patient Digital Twin</h3>
+              <div class="portal-tag-row">
+                <span class="portal-tag">Biometrics</span>
+                <span class="portal-tag">Voice AI (STT)</span>
+                <span class="portal-tag">Organ Avatar</span>
+                <span class="portal-tag">Risk Prediction</span>
+              </div>
+              <a href="/patient" class="hms-btn hms-btn-primary" style="width:100%; margin-top:auto; padding:0.75rem;">
+                Launch Patient Twin Website &rarr;
+              </a>
+            </div>
+          </div>
+
+          <!-- Portal Card 2: Hospital Operations Digital Twin -->
+          <div class="portal-card-visual" style="background:#FFFFFF; border:1px solid #E5E9F0; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+            <div class="portal-image-container">
+              <img src="/static/images/hospital_twin.jpg" alt="Hospital Operations Digital Twin">
+              <div class="portal-badge" style="background:#FFFFFF; color:#0F172A; border:1px solid #E2E8F0;">Secured • Staff</div>
+            </div>
+            <div class="portal-content-body">
+              <h3 style="font-family:'Inter',sans-serif; font-size:1.35rem; font-weight:700;">Hospital Digital Twin</h3>
+              <div class="portal-tag-row">
+                <span class="portal-tag">ICU & Bed Tracking</span>
+                <span class="portal-tag">Doctors Directory</span>
+                <span class="portal-tag">What-If Simulation</span>
+                <span class="portal-tag">AI Diagnosis Review</span>
+              </div>
+              <a href="/hospital" class="hms-btn hms-btn-blue" style="width:100%; margin-top:auto; padding:0.75rem;">
+                Access Hospital Twin Website (Protected) &rarr;
+              </a>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+</body>
+</html>

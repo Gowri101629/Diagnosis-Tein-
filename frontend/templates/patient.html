@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patient Digital Twin - DiagnosTwin AI</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=11">
+  <link rel="stylesheet" href="/static/css/hospital_hms.css?v=11">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=SF+Mono&display=swap" rel="stylesheet">
+  <script src="/static/js/theme.js?v=11"></script>
+  <!-- Chart.js for Trend Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="hms-body">
+
+  <!-- Auto-Open Patient Portal Tutorial Video Modal -->
+  <div id="patientTutorialModal" class="modal-overlay active" style="display:flex; opacity:1; pointer-events:auto; background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(8px); z-index: 1200;">
+    <div class="modal-card" style="max-width: 820px; width: 94%; padding: 1.4rem; background: #FFFFFF;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; font-weight:700; color:#0F172A;">🎥 Patient Twin Portal — Quick Walkthrough</h3>
+          <p style="margin:0.15rem 0 0; font-size:0.82rem; color:#64748B;">Watch how to fill Step 1 (Personal Details), Step 2 (Vitals &amp; Symptoms), and Step 3 (AI Twin &amp; Voice Companion).</p>
+        </div>
+        <button type="button" onclick="closePatientTutorial()" aria-label="Close Tutorial" style="background:#F1F5F9; border:1px solid #CBD5E1; color:#334155; border-radius:8px; width:34px; height:34px; font-size:1.1rem; cursor:pointer; font-weight:700;">&times;</button>
+      </div>
+      <video id="patientTutorialVideo" src="/static/videos/patient_tutorial.mp4?v=2" controls autoplay muted playsinline preload="auto" style="width:100%; aspect-ratio:16/9; max-height:66vh; border-radius:10px; background:#0F172A; display:block;">
+        <source src="/static/videos/patient_tutorial.mp4?v=2" type="video/mp4">
+        Your browser does not support HTML5 video playback.
+      </video>
+      <div style="display:flex; justify-content:flex-end; align-items:center; gap:0.75rem; margin-top:0.95rem;">
+        <button type="button" onclick="closePatientTutorial()" class="hms-btn hms-btn-blue" style="padding:0.55rem 1.25rem; font-size:0.86rem;">
+          Skip / Start Filling Details &rarr;
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hms-layout">
+    <!-- Left Navigation Sidebar (Matches Hospital Twin) -->
+    <aside class="hms-sidebar">
+      <a href="/" class="hms-brand">
+        <div class="hms-brand-logo">PT</div>
+        <div>
+          <div class="hms-brand-title">Patient Twin</div>
+          <div class="hms-brand-sub">IoT Vitals & Speech AI</div>
+        </div>
+      </a>
+
+      <nav class="hms-nav">
+        <a href="/" class="hms-nav-item" style="text-decoration:none;">🏠 Home Portal</a>
+        <a href="/patient" class="hms-nav-item active" style="text-decoration:none;">🩺 Patient Digital Twin</a>
+        <a href="/hospital" class="hms-nav-item" style="text-decoration:none;">🏥 Hospital Digital Twin</a>
+      </nav>
+
+      <div class="hms-sidebar-footer">
+        <div class="status-indicator" style="justify-content:center;">
+          <span class="status-dot"></span>
+          <span>Twin Sync: Active</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="hms-main">
+      <header class="hms-topbar">
+        <div style="font-weight:700; font-size:1.05rem; color:#0F172A;">
+          Patient Digital Twin — IoT Biometrics, Voice AI & Anomaly Detection
+        </div>
+        <div class="hms-topbar-actions">
+          <button type="button" onclick="openPatientTutorial()" class="hms-btn hms-btn-outline hms-btn-sm" title="Watch Patient Portal Tutorial Video">
+            🎥 Tutorial
+          </button>
+          <button type="button" class="theme-toggle-btn" onclick="DiagnosTwinTheme.toggle()" aria-label="Toggle Theme" style="padding:0.38rem 0.75rem; font-size:0.78rem;">
+            <span class="theme-icon">🌙</span>
+            <span class="theme-text">Dark Mode</span>
+          </button>
+          <a href="/" class="hms-btn hms-btn-outline hms-btn-sm">← Home</a>
+          <a href="/hospital" class="hms-btn hms-btn-blue hms-btn-sm">Hospital Twin ↗</a>
+        </div>
+      </header>
+
+      <!-- Main Patient Dashboard -->
+      <main class="hms-content">
+
+    <!-- 3-Step Pagination Progress Bar -->
+    <div class="hms-card" style="margin-bottom: 1.25rem; padding: 1rem 1.35rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.8rem;">
+        <strong id="paginationProgressLabel" style="font-size:0.95rem; color:#0F172A;">Step 1 of 3 – Patient Details</strong>
+        <span id="readingSourceBadge" style="font-size:0.75rem; background:#EFF6FF; color:#1D4ED8; padding:0.25rem 0.65rem; border-radius:999px; font-weight:600;">Entry Mode: Patient Registration</span>
+      </div>
+      <div id="patientPaginationBar" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.75rem;">
+        <button type="button" class="pg-step-pill pg-current" data-pg="1" onclick="openPatientStep(1)" style="cursor:pointer; padding:0.6rem 0.9rem; border-radius:10px; font-size:0.84rem; font-weight:700; text-align:center; background:#DBEAFE; color:#1D4ED8; border:1px solid #93C5FD;">
+          1. Patient Details
+        </button>
+        <button type="button" class="pg-step-pill pg-upcoming" data-pg="2" onclick="openPatientStep(2)" style="cursor:pointer; padding:0.6rem 0.9rem; border-radius:10px; font-size:0.84rem; font-weight:600; text-align:center; background:#F1F5F9; color:#64748B; border:1px solid #E2E8F0;">
+          2. Health Assessment
+        </button>
+        <button type="button" class="pg-step-pill pg-upcoming" data-pg="3" onclick="openPatientStep(3)" style="cursor:pointer; padding:0.6rem 0.9rem; border-radius:10px; font-size:0.84rem; font-weight:600; text-align:center; background:#F1F5F9; color:#64748B; border:1px solid #E2E8F0;">
+          3. Patient Digital Twin
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== PAGE 1: PATIENT PERSONAL DETAILS ==================== -->
+    <section id="patientPage1" class="hms-card" style="padding: 1.6rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.2rem; border-bottom:1px solid #E5E9F0; padding-bottom:0.9rem;">
+        <div>
+          <h2 style="font-size:1.35rem; font-weight:700; color:#0F172A; margin:0;">PATIENT PERSONAL DETAILS</h2>
+          <p style="font-size:0.84rem; color:#64748B; margin-top:0.2rem;">Register patient profile and medical background to initialize your Digital Twin.</p>
+        </div>
+        <div style="font-size:0.8rem; color:#475569;">Step 1 of 3 – Patient Details</div>
+      </div>
+
+      <form id="patientDetailsForm" novalidate>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:1rem;">
+          <div class="form-group">
+            <label class="form-label" for="regFullName">1. Patient Full Name *</label>
+            <input type="text" id="regFullName" class="form-control" placeholder="e.g. Jonathan Reynolds" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regPatientId">2. Patient ID (Auto-Generated)</label>
+            <input type="text" id="regPatientId" class="form-control" readonly style="background:#F8FAFC; font-weight:700;">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regAge">3. Age *</label>
+            <input type="number" id="regAge" class="form-control" min="0" max="120" placeholder="e.g. 54" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regGender">4. Gender *</label>
+            <select id="regGender" class="form-control" required>
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regDob">5. Date of Birth *</label>
+            <input type="date" id="regDob" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regPhone">6. Phone Number *</label>
+            <input type="tel" id="regPhone" class="form-control" placeholder="e.g. +1 555-0142" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regEmail">7. Email Address *</label>
+            <input type="email" id="regEmail" class="form-control" placeholder="e.g. patient@example.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regEmergencyContact">9. Emergency Contact Number *</label>
+            <input type="tel" id="regEmergencyContact" class="form-control" placeholder="e.g. +1 555-0199" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regAddress">8. Address *</label>
+          <input type="text" id="regAddress" class="form-control" placeholder="Street, City, State, Postal Code" required>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem;">
+          <div class="form-group">
+            <label class="form-label" for="regConditions">10. Existing Medical Conditions</label>
+            <input type="text" id="regConditions" class="form-control" placeholder="e.g. Hypertension, Type 2 Diabetes (or None)">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regAllergies">11. Known Allergies</label>
+            <input type="text" id="regAllergies" class="form-control" placeholder="e.g. Penicillin, Peanuts (or None)">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="regHistory">12. Previous Medical History</label>
+          <textarea id="regHistory" class="form-control" rows="2" placeholder="Prior surgeries, hospitalizations, or chronic care notes"></textarea>
+        </div>
+
+        <div id="page1ErrorMsg" style="color:#DC2626; font-size:0.84rem; margin-bottom:0.8rem; min-height:20px;"></div>
+
+        <div style="display:flex; justify-content:flex-end; align-items:center; gap:0.75rem;">
+          <button type="submit" id="page1NextBtn" class="hms-btn hms-btn-blue" style="padding:0.7rem 1.8rem; font-size:0.92rem;">
+            NEXT &rarr;
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== PAGE 2: PATIENT HEALTH PARAMETERS ==================== -->
+    <section id="patientPage2" class="hms-card" style="display:none; padding: 1.6rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.2rem; border-bottom:1px solid #E5E9F0; padding-bottom:0.9rem;">
+        <div>
+          <h2 style="font-size:1.35rem; font-weight:700; color:#0F172A; margin:0;">PATIENT HEALTH ASSESSMENT</h2>
+          <p style="font-size:0.84rem; color:#64748B; margin-top:0.2rem;">Enter vital signs manually or sync from ESP32 IoT sensors for Patient ID: <strong id="p2PatientIdBadge">P-101</strong></p>
+        </div>
+        <button type="button" id="p2PopulateSensorBtn" class="hms-btn hms-btn-outline hms-btn-sm">📡 Sync IoT Sensor Reading</button>
+      </div>
+
+      <form id="healthAssessmentForm" novalidate>
+        <h3 style="font-size:1rem; font-weight:700; color:#0F172A; margin-bottom:0.8rem;">A. Vital Signs</h3>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:1rem; margin-bottom:1.2rem;">
+          <div class="form-group">
+            <label class="form-label" for="p2Hr">1. Heart Rate (BPM) *</label>
+            <input type="number" id="p2Hr" class="form-control" min="25" max="240" step="1" value="76" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p2Spo2">2. SpO2 (%) *</label>
+            <input type="number" id="p2Spo2" class="form-control" min="50" max="100" step="1" value="98" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p2Temp">3. Body Temperature (°C) *</label>
+            <input type="number" id="p2Temp" class="form-control" min="32" max="43" step="0.1" value="36.8" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p2BpSys">4. Blood Pressure – Systolic (mmHg) *</label>
+            <input type="number" id="p2BpSys" class="form-control" min="50" max="260" step="1" value="120" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p2BpDia">5. Blood Pressure – Diastolic (mmHg) *</label>
+            <input type="number" id="p2BpDia" class="form-control" min="30" max="180" step="1" value="80" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p2Weight">6. Body Weight (kg) *</label>
+            <input type="number" id="p2Weight" class="form-control" min="2" max="300" step="0.1" value="70.0" required>
+          </div>
+        </div>
+
+        <h3 style="font-size:1rem; font-weight:700; color:#0F172A; margin-bottom:0.8rem;">B. Patient Observations</h3>
+        <div class="form-group">
+          <label class="form-label" for="p2SymptomSelect">Select Medical Symptom(s) from Clinical List</label>
+          <select id="p2SymptomSelect" class="form-control" style="margin-bottom:0.6rem;">
+            <option value="">-- Select a symptom to add to Observed Symptoms --</option>
+            <optgroup label="Cardiovascular">
+              <option value="Chest Pain">Chest Pain</option>
+              <option value="Chest Tightness or Pressure">Chest Tightness or Pressure</option>
+              <option value="Fluttering or Pounding Heartbeat">Fluttering or Pounding Heartbeat</option>
+              <option value="Rapid Heartbeat">Rapid Heartbeat</option>
+              <option value="Slow Heartbeat">Slow Heartbeat</option>
+              <option value="Pain Radiating to Left Arm or Jaw">Pain Radiating to Left Arm or Jaw</option>
+              <option value="Swelling in Legs, Ankles, or Feet">Swelling in Legs, Ankles, or Feet</option>
+              <option value="Fainting or Feeling Faint">Fainting or Feeling Faint</option>
+              <option value="Difficulty Breathing When Lying Flat">Difficulty Breathing When Lying Flat</option>
+            </optgroup>
+            <optgroup label="Respiratory / Pulmonary">
+              <option value="Shortness of Breath">Shortness of Breath</option>
+              <option value="Persistent Dry Cough">Persistent Dry Cough</option>
+              <option value="Cough with Mucus or Phlegm">Cough with Mucus or Phlegm</option>
+              <option value="Wheezing">Wheezing</option>
+              <option value="Rapid or Shallow Breathing">Rapid or Shallow Breathing</option>
+              <option value="Chest Congestion">Chest Congestion</option>
+              <option value="Coughing Up Blood">Coughing Up Blood</option>
+              <option value="Sore Throat">Sore Throat</option>
+              <option value="Bluish Lips or Fingertips">Bluish Lips or Fingertips</option>
+            </optgroup>
+            <optgroup label="Neurological">
+              <option value="Headache">Headache</option>
+              <option value="Throbbing One-Sided Headache with Light Sensitivity">Throbbing One-Sided Headache with Light Sensitivity</option>
+              <option value="Dizziness or Spinning Sensation">Dizziness or Spinning Sensation</option>
+              <option value="Lightheadedness">Lightheadedness</option>
+              <option value="Confusion or Disorientation">Confusion or Disorientation</option>
+              <option value="Blurred or Double Vision">Blurred or Double Vision</option>
+              <option value="Numbness or Tingling">Numbness or Tingling</option>
+              <option value="Muscle Weakness">Muscle Weakness</option>
+              <option value="Shaking or Tremors">Shaking or Tremors</option>
+              <option value="Sudden Jerking Movements or Convulsions">Sudden Jerking Movements or Convulsions</option>
+            </optgroup>
+            <optgroup label="General / Systemic">
+              <option value="High Fever">High Fever</option>
+              <option value="Low-Grade Fever">Low-Grade Fever</option>
+              <option value="Chills or Shivering">Chills or Shivering</option>
+              <option value="Night Sweats">Night Sweats</option>
+              <option value="Severe Fatigue or Exhaustion">Severe Fatigue or Exhaustion</option>
+              <option value="Generalized Body Aches">Generalized Body Aches</option>
+              <option value="Loss of Appetite">Loss of Appetite</option>
+              <option value="Excessive Thirst or Dry Mouth">Excessive Thirst or Dry Mouth</option>
+              <option value="Unexplained Weight Loss">Unexplained Weight Loss</option>
+              <option value="Unexplained Weight Gain">Unexplained Weight Gain</option>
+            </optgroup>
+            <optgroup label="Gastrointestinal / Hepatic">
+              <option value="Abdominal Pain">Abdominal Pain</option>
+              <option value="Upper Stomach Pain or Burning">Upper Stomach Pain or Burning</option>
+              <option value="Nausea">Nausea</option>
+              <option value="Vomiting">Vomiting</option>
+              <option value="Watery or Frequent Stools">Watery or Frequent Stools</option>
+              <option value="Difficulty Passing Stools">Difficulty Passing Stools</option>
+              <option value="Heartburn or Sour Taste">Heartburn or Sour Taste</option>
+              <option value="Abdominal Bloating">Abdominal Bloating</option>
+              <option value="Yellowing of Skin and Eyes">Yellowing of Skin and Eyes</option>
+              <option value="Dark-Colored Urine and Pale Stools">Dark-Colored Urine and Pale Stools</option>
+              <option value="Difficulty Swallowing">Difficulty Swallowing</option>
+            </optgroup>
+            <optgroup label="Renal / Urinary">
+              <option value="Pain or Burning During Urination">Pain or Burning During Urination</option>
+              <option value="Frequent Urination">Frequent Urination</option>
+              <option value="Blood in Urine">Blood in Urine</option>
+              <option value="Lower Back or Side Pain">Lower Back or Side Pain</option>
+              <option value="Decreased Urine Output">Decreased Urine Output</option>
+            </optgroup>
+            <optgroup label="Musculoskeletal">
+              <option value="Joint Pain">Joint Pain</option>
+              <option value="Joint Swelling">Joint Swelling</option>
+              <option value="Back Pain">Back Pain</option>
+              <option value="Neck Stiffness">Neck Stiffness</option>
+              <option value="Muscle Cramps">Muscle Cramps</option>
+            </optgroup>
+            <optgroup label="Dermatological / Allergic">
+              <option value="Skin Rash">Skin Rash</option>
+              <option value="Skin Itching">Skin Itching</option>
+              <option value="Raised Red Skin Welts">Raised Red Skin Welts</option>
+              <option value="Facial or Lip Swelling">Facial or Lip Swelling</option>
+            </optgroup>
+            <optgroup label="Routine / Baseline">
+              <option value="No Symptoms (Routine Monitoring)">No Symptoms (Routine Monitoring)</option>
+            </optgroup>
+          </select>
+
+          <label class="form-label" for="p2Observations">7. Observed Symptoms / Subjective Feelings *</label>
+          <textarea id="p2Observations" class="form-control" rows="3" placeholder="Select from the dropdown above or type physical discomfort, fatigue, dizziness, pain, breathing difficulties..." required></textarea>
+        </div>
+
+        <div class="form-group" style="max-width: 340px;">
+          <label class="form-label" for="p2Activity">8. Activity Level *</label>
+          <select id="p2Activity" class="form-control" required>
+            <option value="Sedentary">Sedentary</option>
+            <option value="Lightly Active">Lightly Active</option>
+            <option value="Moderately Active" selected>Moderately Active</option>
+            <option value="Very Active">Very Active</option>
+          </select>
+        </div>
+
+        <p style="font-size:0.78rem; color:#64748B; background:#F8FAFC; padding:0.65rem 0.9rem; border-radius:8px; border:1px solid #E2E8F0; margin-bottom:1rem;">
+          ℹ️ Multi-parameter evaluation: No single vital sign is used alone to classify health status. All parameters are passed to the existing AI Digital Twin engine on Step 3.
+        </p>
+
+        <div id="page2ErrorMsg" style="color:#DC2626; font-size:0.84rem; margin-bottom:0.8rem; min-height:20px;"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem;">
+          <button type="button" id="page2BackBtn" class="hms-btn hms-btn-outline" style="padding:0.7rem 1.5rem;">
+            &larr; BACK
+          </button>
+          <button type="submit" id="page2NextBtn" class="hms-btn hms-btn-blue" style="padding:0.7rem 1.8rem; font-size:0.92rem;">
+            NEXT &rarr;
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== PAGE 3: EXISTING PATIENT DIGITAL TWIN DASHBOARD (UNTOUCHED) ==================== -->
+    <div id="patientPage3" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9rem; flex-wrap:wrap; gap:0.5rem;">
+        <button type="button" id="page3BackBtn" class="hms-btn hms-btn-outline hms-btn-sm">&larr; BACK TO HEALTH ASSESSMENT</button>
+        <span id="p3SourceTag" style="font-size:0.78rem; color:#475569; background:#FFFFFF; padding:0.35rem 0.75rem; border-radius:8px; border:1px solid #E2E8F0;">Reading Source: Manual Entry</span>
+      </div>
+    
+    <!-- Patient Profile Summary Header -->
+    <section class="hms-card" style="margin-bottom: 1.25rem;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.8rem;">
+            <h2 id="patName" style="color: #0F172A; font-size: 1.45rem; font-weight: 700; margin: 0;">Loading Patient...</h2>
+            <select id="patientIdSelect" class="form-control" style="width: auto; padding: 0.3rem 0.6rem; font-size: 0.82rem;">
+              <option value="P-101" selected>P-101 (Jonathan Reynolds)</option>
+            </select>
+          </div>
+          <p id="patMeta" style="color: #475569; font-size: 0.86rem; margin-top: 0.25rem;">54 yrs • Male • Blood Group: A+ • ID: P-101</p>
+          <p style="color: #64748B; font-size: 0.82rem; margin-top: 0.2rem;">
+            <strong>Medical Background:</strong> <span id="patHistory">Loading history...</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Colored Baseline Vitals KPI Cards (Matches Hospital Twin) -->
+    <div class="bed-kpi-grid" style="margin-bottom: 1.4rem;">
+      <div class="bed-kpi-card bed-kpi-blue">
+        <div>
+          <div class="bed-kpi-label">Baseline Heart Rate</div>
+          <div id="baseHr" class="bed-kpi-val" style="font-size: 1.65rem;">72 bpm</div>
+        </div>
+        <div class="bed-kpi-icon">❤️</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-green">
+        <div>
+          <div class="bed-kpi-label">Baseline SpO2</div>
+          <div id="baseSpo2" class="bed-kpi-val" style="font-size: 1.65rem;">98%</div>
+        </div>
+        <div class="bed-kpi-icon">🫁</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-red">
+        <div>
+          <div class="bed-kpi-label">Baseline Temp</div>
+          <div id="baseTemp" class="bed-kpi-val" style="font-size: 1.65rem;">36.8°C</div>
+        </div>
+        <div class="bed-kpi-icon">🌡️</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-cyan">
+        <div>
+          <div class="bed-kpi-label">Baseline Blood Pressure</div>
+          <div id="baseBp" class="bed-kpi-val" style="font-size: 1.65rem;">120/80</div>
+        </div>
+        <div class="bed-kpi-icon">🩸</div>
+      </div>
+    </div>
+
+    <!-- Top Two-Column Grid: Vitals Input & Chatbot on Left, Twin Avatar & Risk on Right -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+      
+      <!-- Left Column: Manual Vitals Input + Voice STT Chatbot -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Manual IoT Vitals Entry Card -->
+        <div id="vitalsInputCard" class="card">
+          <div class="card-title">
+            <span>📝 Manual IoT Health Data Input</span>
+            <span style="font-size: 0.75rem; color: var(--c-text-secondary); font-weight: normal;">Hardware Simulation Mode</span>
+          </div>
+
+          <!-- Vitals Input Form -->
+          <form id="vitalsForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="heartRate">Heart Rate (bpm)</label>
+                <input type="number" id="heartRate" class="form-control" value="74" min="30" max="240" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="spo2">SpO2 (%)</label>
+                <input type="number" id="spo2" class="form-control" value="98" min="60" max="100" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="temperature">Body Temp (°C)</label>
+                <input type="number" id="temperature" class="form-control" value="36.8" min="32.0" max="43.0" step="0.1" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="bpSystolic">BP Systolic (mmHg)</label>
+                <input type="number" id="bpSystolic" class="form-control" value="120" min="60" max="260" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bpDiastolic">BP Diastolic (mmHg)</label>
+                <input type="number" id="bpDiastolic" class="form-control" value="80" min="40" max="180" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="weight">Body Weight (kg)</label>
+                <input type="number" id="weight" class="form-control" value="78.5" min="20.0" max="250.0" step="0.1" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group" style="grid-column: span 2;">
+                <label class="form-label" for="symptoms">Observed Symptoms / Subjective Feelings</label>
+                <input type="text" id="symptoms" class="form-control" placeholder="e.g. slight shortness of breath, mild chest tightness, dizziness">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="activity">Activity Level</label>
+                <select id="activity" class="form-control">
+                  <option value="Resting" selected>Resting / In Bed</option>
+                  <option value="Sitting">Sitting / Desk</option>
+                  <option value="Light Exertion">Light Walking</option>
+                  <option value="Post Exercise">Post Exercise</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+              Transmit Vitals to Patient Digital Twin &rarr;
+            </button>
+          </form>
+        </div>
+
+        <!-- Speech-to-Text Interactive Chatbot -->
+        <div class="card">
+          <div class="card-title">
+            <span>🎙️ Speech-to-Text AI Health Companion</span>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+              <button id="voiceReplyToggleBtn" type="button" class="hms-btn hms-btn-sm" style="background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; font-size:0.75rem;" title="Toggle AI Voice Response (ElevenLabs)">
+                🔊 Voice Reply: ON
+              </button>
+              <span class="status-indicator" style="font-size: 0.72rem;">Voice Input Active</span>
+            </div>
+          </div>
+          <p id="speechStatus" style="font-size: 0.82rem; color: var(--c-text-secondary); margin-bottom: 0.8rem;">
+            Click microphone to speak or type message below:
+          </p>
+
+          <div class="chat-container">
+            <div id="chatMessages" class="chat-messages">
+              <div class="chat-bubble bot">
+                👋 Hello! I am your <strong>DiagnosTwin AI</strong> companion. You can tap the microphone to 
+                <strong>speak your vitals or symptoms</strong> (e.g., <em>"My pulse is 108 and I have shortness of breath"</em>), 
+                and I will convert your voice into text, auto-fill your digital twin, and analyze risk patterns.
+              </div>
+            </div>
+            <div class="chat-input-area">
+              <button id="micBtn" type="button" class="mic-btn" title="Toggle Speech-to-Text Microphone">
+                🎙️
+              </button>
+              <input type="text" id="chatInput" class="form-control" placeholder="Speak via mic or type symptoms / readings..." autocomplete="off">
+              <button id="sendChatBtn" type="button" class="btn btn-primary btn-sm">
+                Send
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Digital Twin Physiological Avatar & Risk Telemetry -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Twin Avatar & Organ Stress -->
+        <div class="card">
+          <div class="card-title">
+            <span>🧬 Virtual Patient Twin Physiological Avatar</span>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+              <span id="alertCategoryBadge" class="risk-badge risk-normal">ALERT: NORMAL</span>
+              <span id="riskBadge" class="risk-badge risk-normal">RISK: NORMAL</span>
+            </div>
+          </div>
+
+          <!-- False Alarm Remeasurement Banner (Loophole 3) -->
+          <div id="remeasurementAlertBanner" style="display:none; background:rgba(201, 150, 61, 0.2); border:1.5px solid var(--c-moderate); padding:0.8rem 1rem; border-radius:10px; margin-bottom:1rem;">
+            <div style="display:flex; align-items:center; gap:0.5rem; font-weight:700; color:var(--c-moderate); font-size:0.88rem;">
+              <span>⚠️ SENSOR ARTIFACT / SIGNAL QUALITY WARNING</span>
+            </div>
+            <p id="remeasureReasonText" style="font-size:0.82rem; color:var(--c-text-primary); margin-top:0.3rem;">
+              Possible loose sensor or motion artifact. Reading flagged for remeasurement before emergency escalation.
+            </p>
+          </div>
+
+          <!-- Virtual Twin Detected Problem Summary -->
+          <div id="avatarProblemBanner" style="background: #ECFDF5; border: 1px solid #A7F3D0; padding: 0.75rem 0.95rem; border-radius: 10px; margin-bottom: 0.9rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem;">
+              <strong id="avatarProblemTitle" style="font-size:0.86rem; color:#065F46;">✅ Physiological Status: All Organ Systems Stable</strong>
+              <span id="avatarAffectedOrgans" style="font-size:0.74rem; font-weight:600; color:#047857;">No acute organ stress detected</span>
+            </div>
+            <p id="avatarProblemDesc" style="font-size:0.8rem; color:#047857; margin:0.25rem 0 0; line-height:1.4;">
+              Submit vitals or speak to the AI Health Companion to update your physiological avatar.
+            </p>
+          </div>
+
+          <div class="twin-avatar-box" style="background:#FFFFFF;">
+            <div style="font-size:0.76rem; color:#64748B; margin-bottom:0.4rem;">
+              Click any organ on the 2D Human Body model to inspect it. Blinking highlights indicate detected stress.
+            </div>
+            <div class="avatar-graphic" style="width:100%; max-width:440px; height:auto; margin:0 auto 0.6rem;">
+              <!-- 2D Human Body Illustration + Interactive Blinking Hotspots & Click Callouts -->
+              <svg id="anatomy2dSvg" viewBox="0 0 420 400" width="420" height="400" style="width:100%; height:auto; display:block;" aria-label="2D Interactive Human Body Avatar">
+                <!-- Clean 2D Human Body Illustration -->
+                <image href="/static/images/human_body_2d.jpg" x="67.5" y="10" width="285" height="380" preserveAspectRatio="xMidYMid meet" />
+
+                <!-- Background click catcher to dismiss callout -->
+                <rect id="anatomyBgReset" x="0" y="0" width="420" height="400" fill="transparent" />
+
+                <!-- Interactive Blinking Organ Hotspots -->
+                <g id="nodeNeuro" class="svg-organ-hotspot stress-normal" data-organ="brain">
+                  <ellipse cx="212" cy="56" rx="30" ry="20"/>
+                </g>
+
+                <g id="nodePulmo" class="svg-organ-hotspot stress-normal" data-organ="lungs">
+                  <ellipse cx="182" cy="166" rx="22" ry="34"/>
+                  <ellipse cx="242" cy="166" rx="22" ry="34"/>
+                </g>
+
+                <g id="nodeCardiac" class="svg-organ-hotspot stress-normal" data-organ="heart">
+                  <ellipse cx="218" cy="168" rx="16" ry="20"/>
+                </g>
+
+                <g id="nodeHepatic" class="svg-organ-hotspot stress-normal" data-organ="liver">
+                  <ellipse cx="192" cy="212" rx="30" ry="16"/>
+                </g>
+
+                <g id="nodeGastric" class="svg-organ-hotspot stress-normal" data-organ="stomach">
+                  <ellipse cx="228" cy="224" rx="22" ry="16"/>
+                </g>
+
+                <g id="nodePancreas" class="svg-organ-hotspot stress-normal" data-organ="pancreas">
+                  <ellipse cx="218" cy="245" rx="22" ry="9"/>
+                </g>
+
+                <g id="nodeRenal" class="svg-organ-hotspot stress-normal" data-organ="kidneys">
+                  <ellipse cx="184" cy="242" rx="10" ry="14"/>
+                  <ellipse cx="244" cy="242" rx="10" ry="14"/>
+                </g>
+
+                <g id="nodeIntestinal" class="svg-organ-hotspot stress-normal" data-organ="intestines">
+                  <ellipse cx="210" cy="286" rx="38" ry="32"/>
+                </g>
+
+                <g id="nodeVascular" class="svg-organ-hotspot stress-normal" data-organ="pelvic">
+                  <ellipse cx="210" cy="334" rx="16" ry="14"/>
+                </g>
+
+                <!-- Dynamic Callout Layer ("THE HUMAN BODY" Zoomed Circle + Pointer Line, ONLY shown on click) -->
+                <g id="organCalloutLayer" style="display:none; pointer-events:none;">
+                  <line id="calloutLine" x1="218" y1="168" x2="340" y2="140" stroke="#334155" stroke-width="1.5"/>
+                  <circle id="calloutDot" cx="218" cy="168" r="3" fill="#334155"/>
+                  <circle id="calloutBadgeCircle" cx="372" cy="140" r="30" fill="#FFFFFF" stroke="#89AEE0" stroke-width="2.5"/>
+                  <text id="calloutBadgeEmoji" x="372" y="148" text-anchor="middle" font-size="24">❤️</text>
+                  <rect id="calloutLabelBg" x="268" y="126" width="72" height="28" rx="4" fill="#EEF4FC"/>
+                  <text id="calloutTitleText" x="304" y="139" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A">Heart</text>
+                  <text id="calloutStatusText" x="304" y="150" text-anchor="middle" font-size="8.5" font-weight="600" fill="#10B981">Normal</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Selected Organ Detail Strip (Only shown when clicked) -->
+            <div id="selectedOrganInfoBox" style="display:none; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.7rem 0.9rem; margin-bottom:0.8rem; text-align:left; font-size:0.82rem;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong id="selOrganName" style="color:#0F172A; font-size:0.92rem;">Organ</strong>
+                <span id="selOrganBadge" class="risk-badge risk-normal" style="font-size:0.68rem;">Normal</span>
+              </div>
+              <div id="selOrganDesc" style="color:#475569; margin-top:0.25rem;"></div>
+            </div>
+
+            <!-- Risk Score Display -->
+            <div style="margin-top: 0.5rem;">
+              <div style="font-size: 0.78rem; color: var(--c-text-secondary); text-transform: uppercase; letter-spacing: 1px;">
+                Multi-System Composite Stress Index
+              </div>
+              <div id="riskScoreVal" style="font-size: 2.8rem; font-weight: 800; font-family: var(--font-mono); color: var(--c-normal); margin: 0.2rem 0;">
+                12.0
+              </div>
+              <div style="font-size: 0.75rem; color: var(--c-text-muted);">Scale: 0.0 (Optimal Baseline) to 100.0 (Severe Distress)</div>
+            </div>
+          </div>
+
+          <!-- Live Digital Twin Metric Pills -->
+          <div class="metric-grid">
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current HR</div>
+              <div id="liveHrVal" class="metric-pill-val">74</div>
+              <div class="metric-pill-unit">bpm</div>
+            </div>
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current SpO2</div>
+              <div id="liveSpo2Val" class="metric-pill-val">98</div>
+              <div class="metric-pill-unit">%</div>
+            </div>
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current Temp</div>
+              <div id="liveTempVal" class="metric-pill-val">36.8</div>
+              <div class="metric-pill-unit">°C</div>
+            </div>
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current BP</div>
+              <div id="liveBpVal" class="metric-pill-val">120/80</div>
+              <div class="metric-pill-unit">mmHg</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detected Anomaly Signals & Baseline Drift -->
+        <div class="card">
+          <div class="card-title">
+            <span>🚨 Detected AI Risk Signals & Anomalies</span>
+          </div>
+
+          <div id="aiDiseaseSummaryBox" style="background: var(--c-surface); padding: 0.95rem; border-radius: 10px; border: 1px solid var(--c-border); margin-bottom: 1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.4rem;">
+              <strong id="diseaseSummaryCondition" style="font-size:0.9rem; color:var(--c-text-primary);">AI Clinical Summary: Awaiting Assessment</strong>
+              <span id="diseaseSummaryDept" style="font-size:0.74rem; font-weight:700; background:#EFF6FF; color:#1D4ED8; padding:0.2rem 0.6rem; border-radius:999px; border:1px solid #BFDBFE;">Dept: General Medicine</span>
+            </div>
+            <p id="diseaseSummaryText" style="font-size:0.84rem; color:var(--c-text-secondary); line-height:1.5; margin:0 0 0.55rem 0;">
+              Submit vitals and symptoms to generate an AI summary of the suspected condition and clinical indicators.
+            </p>
+            <div id="diseaseSummaryDetails" style="font-size:0.8rem; color:var(--c-text-secondary); border-top:1px dashed var(--c-border); padding-top:0.5rem;">
+              <div style="margin-bottom:0.3rem;"><strong>Possible Causes:</strong> <span id="diseaseSummaryCauses">Normal physiological baseline</span></div>
+              <div><strong>Recommended Action:</strong> <span id="diseaseSummaryActions">Continue routine monitoring and periodic baseline checks.</span></div>
+            </div>
+          </div>
+
+          <ul id="anomalyFlagsList" class="feature-list" style="margin-bottom: 1rem;">
+            <li style="color: #88d9a4;">All vital parameters within normal baseline thresholds.</li>
+          </ul>
+
+          <div style="background: #FEF3C7; padding: 0.85rem; border-radius: 8px; border: 1px solid #FDE68A;">
+            <div style="font-size: 0.78rem; color: #92400E; font-weight: 600; text-transform: uppercase;">
+              ⚠️ Decision Support Notice
+            </div>
+            <p style="font-size: 0.78rem; color: #78350F; margin-top: 0.25rem;">
+              DiagnosTwin AI is an educational and clinical decision-support prototype. Outputs reflect statistical 
+              anomaly indicators and do not replace professional physician diagnosis.
+            </p>
+          </div>
+        </div>
+
+        <!-- Empirical Model Evaluation Scorecard -->
+        <div class="card">
+          <div class="card-title">
+            <span>📊 Empirical Model Evaluation Scorecard</span>
+          </div>
+          <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:0.5rem; text-align:center;">
+            <div style="background:var(--c-surface); padding:0.65rem 0.4rem; border-radius:8px; border:1px solid var(--c-border);">
+              <div style="font-size:0.72rem; color:var(--c-text-muted);">Precision</div>
+              <div style="font-weight:700; font-size:1.05rem; color:var(--c-normal);">93.4%</div>
+            </div>
+            <div style="background:var(--c-surface); padding:0.65rem 0.4rem; border-radius:8px; border:1px solid var(--c-border);">
+              <div style="font-size:0.72rem; color:var(--c-text-muted);">Recall</div>
+              <div style="font-weight:700; font-size:1.05rem; color:var(--c-normal);">91.8%</div>
+            </div>
+            <div style="background:var(--c-surface); padding:0.65rem 0.4rem; border-radius:8px; border:1px solid var(--c-border);">
+              <div style="font-size:0.72rem; color:var(--c-text-muted);">F1-Score</div>
+              <div style="font-weight:700; font-size:1.05rem; color:var(--c-normal);">92.6%</div>
+            </div>
+            <div style="background:var(--c-surface); padding:0.65rem 0.4rem; border-radius:8px; border:1px solid #E2E8F0;">
+              <div style="font-size:0.72rem; color:var(--c-text-muted);">False Pos (FPR)</div>
+              <div style="font-weight:700; font-size:1.05rem; color:var(--c-normal);">3.8%</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Bottom Section: Longitudinal Vitals Trend Telemetry -->
+    <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
+      
+      <!-- Chart.js Trend Canvas -->
+      <div class="card">
+        <div class="card-title">
+          <span>📈 Longitudinal Vitals Trend Telemetry</span>
+          <span style="font-size: 0.75rem; color: var(--c-text-secondary);">Time-Series</span>
+        </div>
+        <div style="height: 280px; position: relative;">
+          <canvas id="patientHistoryChart"></canvas>
+        </div>
+      </div>
+
+    </div>
+
+    </div> <!-- End #patientPage3 -->
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function openPatientTutorial() {
+      const modal = document.getElementById('patientTutorialModal');
+      const vid = document.getElementById('patientTutorialVideo');
+      if (modal) {
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+      }
+      if (vid) {
+        vid.currentTime = 0;
+        vid.play().catch(() => {});
+      }
+    }
+    function closePatientTutorial() {
+      const modal = document.getElementById('patientTutorialModal');
+      const vid = document.getElementById('patientTutorialVideo');
+      if (vid) vid.pause();
+      if (modal) {
+        modal.classList.remove('active');
+        modal.style.display = 'none';
+      }
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const vid = document.getElementById('patientTutorialVideo');
+      if (vid) vid.play().catch(() => {});
+    });
+  </script>
+  <script src="/static/js/api.js?v=17"></script>
+  <script src="/static/js/speech.js?v=19"></script>
+  <script src="/static/js/patient.js?v=10"></script>
+</body>
+</html>
