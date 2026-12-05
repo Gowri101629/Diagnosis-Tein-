@@ -926,15 +926,34 @@ async function confirmFinalAdmission() {
 }
 
 // ---------------- Part 6: Doctor AI Diagnosis Review Dashboard ----------------
+function getSessionReviewsCache() {
+  try {
+    return JSON.parse(sessionStorage.getItem('diagnostwin_session_reviews') || '{}');
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveSessionReviewCache(assessmentId, reviewObj) {
+  try {
+    const cache = getSessionReviewsCache();
+    cache[String(assessmentId)] = reviewObj;
+    sessionStorage.setItem('diagnostwin_session_reviews', JSON.stringify(cache));
+  } catch (_) {}
+}
+
 window.loadAiReviews = async function() {
   try {
     const items = await API.getAiAssessments();
+    const sessionCache = getSessionReviewsCache();
     const container = document.getElementById('aiReviewsList');
     if (!container) return;
     container.innerHTML = '';
 
     items.forEach(a => {
-      const rev = a.latest_review;
+      const cached = sessionCache[String(a.id)];
+      const rev = a.latest_review || (cached ? cached.latest_review : null);
+      const displayStatus = (a.latest_review || !cached) ? a.status : cached.status;
       const box = document.createElement('div');
       box.style.cssText = 'border:1px solid #E2E8F0; border-radius:12px; padding:1.1rem; background:#F8FAFC;';
       box.innerHTML = `
@@ -943,7 +962,7 @@ window.loadAiReviews = async function() {
             <strong style="font-size:1rem; color:#0F172A;">${a.patient_name}</strong> (${a.age || '--'}y, ${a.gender || '--'})
             <span style="font-size:0.76rem; color:#64748B; margin-left:0.5rem;">Assessment #${a.id}</span>
           </div>
-          <span class="risk-badge ${a.status === 'Pending Review' ? 'risk-moderate' : 'risk-normal'}">${a.status}</span>
+          <span class="risk-badge ${displayStatus === 'Pending Review' ? 'risk-moderate' : 'risk-normal'}">${displayStatus}</span>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:0.75rem; margin-bottom:0.9rem; font-size:0.82rem;">
           <div style="background:#fff; padding:0.75rem; border-radius:8px; border:1px solid #E2E8F0;">
@@ -997,7 +1016,7 @@ window.submitReviewDecision = async function(assessmentId, decision, docId, docN
     return;
   }
   try {
-    await API.submitDoctorReview(assessmentId, {
+    const payload = {
       doctor_id: docId,
       doctor_name: docName,
       decision,
@@ -1008,6 +1027,15 @@ window.submitReviewDecision = async function(assessmentId, decision, docId, docN
       medication_prescriptions: document.getElementById(`revMeds-${assessmentId}`).value,
       follow_up_instructions: document.getElementById(`revFollow-${assessmentId}`).value,
       user_role: role
+    };
+    await API.submitDoctorReview(assessmentId, payload);
+    saveSessionReviewCache(assessmentId, {
+      status: `Doctor ${decision}`,
+      latest_review: {
+        ...payload,
+        assessment_id: assessmentId,
+        reviewed_at: new Date().toLocaleString()
+      }
     });
     await refreshAllHospitalState();
   } catch (err) {
@@ -1306,8 +1334,14 @@ window.loadClinicalReports = async function() {
   const container = document.getElementById('clinicalReportsContainer');
   if (!container) return;
   try {
-    const reports = await API.getClinicalReports();
-    if (!reports || !reports.length) {
+    const serverReports = await API.getClinicalReports();
+    const sessionCache = getSessionReviewsCache();
+    const seenIds = new Set((serverReports || []).map(r => String(r.assessment_id)));
+    const extraReports = Object.values(sessionCache)
+      .filter(c => c && c.latest_review && !seenIds.has(String(c.latest_review.assessment_id)))
+      .map(c => c.latest_review);
+    const reports = [...extraReports, ...(serverReports || [])];
+    if (!reports.length) {
       container.innerHTML = '<div style="color:#64748B; font-size:0.86rem; padding:0.75rem; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:8px;">No finalized AI Diagnosis Review & Treatment reports yet. Approve or modify an assessment in <strong>AI Diagnosis Review</strong> to generate a full report here.</div>';
       return;
     }

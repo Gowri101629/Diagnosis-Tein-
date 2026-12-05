@@ -47,6 +47,8 @@ async def add_static_cache_headers(request, call_next):
     response = await call_next(request)
     if request.url.path.startswith("/static/"):
         response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    elif request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
