@@ -214,19 +214,6 @@
           <span id="todayDateLabel" style="font-size:0.8rem; color:#64748B; background:#F8FAFC; padding:0.4rem 0.75rem; border-radius:8px; border:1px solid #E2E8F0;">Today</span>
           <button type="button" class="hms-btn hms-btn-primary hms-btn-sm" onclick="switchHmsView('reports')">📊 Generate Report</button>
           <button type="button" id="openTestSuiteBtn" class="hms-btn hms-btn-outline hms-btn-sm">🧪 Test Suite</button>
-
-          <!-- Notification Bell (Reference Image 2) -->
-          <button type="button" id="notifBellBtn" class="hms-btn hms-btn-outline hms-btn-sm" style="position:relative;">
-            🔔 <span id="notifUnreadCount" style="background:#EF4444; color:#fff; border-radius:999px; padding:0.05rem 0.4rem; font-size:0.68rem;">0</span>
-          </button>
-
-          <div id="notifDropdown" class="notif-dropdown">
-            <div class="notif-header">
-              <span>Notifications</span>
-              <button type="button" onclick="markAllNotifsRead()" style="background:none; border:none; color:#065F46; font-size:0.75rem; font-weight:700; cursor:pointer;">Mark all read</button>
-            </div>
-            <div id="notifList" class="notif-list"></div>
-          </div>
         </div>
       </header>
 
@@ -787,6 +774,6 @@
   </div>
 
   <script src="/static/js/api.js?v=18"></script>
-  <script src="/static/js/hospital.js?v=17"></script>
+  <script src="/static/js/hospital.js?v=18"></script>
 </body>
 </html>

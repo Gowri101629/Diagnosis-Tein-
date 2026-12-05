@@ -250,8 +250,13 @@ async function loadHospitalOverview() {
     document.getElementById('ref1DischargedToday').textContent = sum.discharged_today || 0;
 
     const pendingRev = data.pending_ai_reviews || 0;
-    document.getElementById('pendingReviewBadge').textContent = pendingRev;
-    document.getElementById('dashPendingReviews').textContent = pendingRev;
+    const badgeEl = document.getElementById('pendingReviewBadge');
+    const dashRevEl = document.getElementById('dashPendingReviews');
+    if (badgeEl) {
+      badgeEl.textContent = pendingRev;
+      badgeEl.style.display = pendingRev > 0 ? '' : 'none';
+    }
+    if (dashRevEl) dashRevEl.textContent = pendingRev;
 
     renderTriageQueue(data.triage_queue || []);
     renderMonitoredPatients(data.recent_monitored_patients || []);
@@ -950,10 +955,12 @@ window.loadAiReviews = async function() {
     if (!container) return;
     container.innerHTML = '';
 
+    let remainingPending = 0;
     items.forEach(a => {
       const cached = sessionCache[String(a.id)];
       const rev = a.latest_review || (cached ? cached.latest_review : null);
       const displayStatus = (a.latest_review || !cached) ? a.status : cached.status;
+      if (displayStatus === 'Pending Review') remainingPending++;
       const box = document.createElement('div');
       box.style.cssText = 'border:1px solid #E2E8F0; border-radius:12px; padding:1.1rem; background:#F8FAFC;';
       box.innerHTML = `
@@ -1003,6 +1010,14 @@ window.loadAiReviews = async function() {
       `;
       container.appendChild(box);
     });
+
+    const badgeEl = document.getElementById('pendingReviewBadge');
+    const dashRevEl = document.getElementById('dashPendingReviews');
+    if (badgeEl) {
+      badgeEl.textContent = remainingPending;
+      badgeEl.style.display = remainingPending > 0 ? '' : 'none';
+    }
+    if (dashRevEl) dashRevEl.textContent = remainingPending;
   } catch (err) {
     console.error('Error loading AI reviews:', err);
   }
