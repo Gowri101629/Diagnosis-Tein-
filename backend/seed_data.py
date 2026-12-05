@@ -4,8 +4,12 @@ from database import db
 
 def seed_database():
     """Seeds initial realistic data if tables are empty."""
-    # Check if doctors exist
+    # Fast-exit when the database is already fully seeded
     doctors = db.execute_query("SELECT COUNT(*) as count FROM doctors")
+    if doctors and doctors[0]["count"] >= 80:
+        beds = db.execute_query("SELECT COUNT(*) as count FROM beds")
+        if beds and beds[0]["count"] > 0:
+            return
     if doctors and doctors[0]["count"] > 0:
         seed_additional_doctors()
         seed_beds_and_nurses()

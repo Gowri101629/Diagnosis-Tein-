@@ -7,6 +7,3 @@ if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 from main import app  # noqa: E402
-from seed_data import seed_database  # noqa: E402
-
-seed_database()

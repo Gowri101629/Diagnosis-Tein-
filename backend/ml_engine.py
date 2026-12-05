@@ -1,5 +1,4 @@
 import numpy as np
-from sklearn.ensemble import IsolationForest
 from typing import Dict, Any, List, Tuple
 
 class EnhancedTwoStageAIEngine:
@@ -11,7 +10,6 @@ class EnhancedTwoStageAIEngine:
     """
     def __init__(self):
         self.isolation_forest = None
-        self._train_isolation_forest()
         # Keep recent readings buffer for persistence check (patient_id -> list of readings)
         self.recent_buffers: Dict[str, List[Dict[str, Any]]] = {}
 
@@ -28,29 +26,26 @@ class EnhancedTwoStageAIEngine:
         }
 
     def _train_isolation_forest(self):
-        """Pre-trains Isolation Forest on a distribution of normal and boundary vital measurements."""
+        """Lazy-trains Isolation Forest on normal and boundary vital measurements."""
+        from sklearn.ensemble import IsolationForest
         np.random.seed(42)
-        # Features: [Heart Rate, SpO2, Temperature, Systolic BP, Diastolic BP]
-        # Normal distributions
-        normal_hr = np.random.normal(72, 8, 3000)
-        normal_spo2 = np.random.normal(98, 1.2, 3000)
-        normal_temp = np.random.normal(36.8, 0.3, 3000)
-        normal_sys = np.random.normal(120, 8, 3000)
-        normal_dia = np.random.normal(80, 6, 3000)
+        normal_hr = np.random.normal(72, 8, 700)
+        normal_spo2 = np.random.normal(98, 1.2, 700)
+        normal_temp = np.random.normal(36.8, 0.3, 700)
+        normal_sys = np.random.normal(120, 8, 700)
+        normal_dia = np.random.normal(80, 6, 700)
 
-        # Mild / exertion distributions
-        exertion_hr = np.random.normal(95, 12, 1000)
-        exertion_spo2 = np.random.normal(97, 1.5, 1000)
-        exertion_temp = np.random.normal(37.1, 0.4, 1000)
-        exertion_sys = np.random.normal(132, 10, 1000)
-        exertion_dia = np.random.normal(84, 7, 1000)
+        exertion_hr = np.random.normal(95, 12, 300)
+        exertion_spo2 = np.random.normal(97, 1.5, 300)
+        exertion_temp = np.random.normal(37.1, 0.4, 300)
+        exertion_sys = np.random.normal(132, 10, 300)
+        exertion_dia = np.random.normal(84, 7, 300)
 
-        # Rare boundary training samples
-        boundary_hr = np.random.uniform(50, 115, 800)
-        boundary_spo2 = np.random.uniform(93, 100, 800)
-        boundary_temp = np.random.uniform(36.0, 37.8, 800)
-        boundary_sys = np.random.uniform(100, 145, 800)
-        boundary_dia = np.random.uniform(65, 92, 800)
+        boundary_hr = np.random.uniform(50, 115, 200)
+        boundary_spo2 = np.random.uniform(93, 100, 200)
+        boundary_temp = np.random.uniform(36.0, 37.8, 200)
+        boundary_sys = np.random.uniform(100, 145, 200)
+        boundary_dia = np.random.uniform(65, 92, 200)
 
         hrs = np.concatenate([normal_hr, exertion_hr, boundary_hr])
         spo2s = np.clip(np.concatenate([normal_spo2, exertion_spo2, boundary_spo2]), 70, 100)
@@ -59,9 +54,9 @@ class EnhancedTwoStageAIEngine:
         dias = np.concatenate([normal_dia, exertion_dia, boundary_dia])
 
         X_train = np.column_stack([hrs, spo2s, temps, syss, dias])
-        
+
         self.isolation_forest = IsolationForest(
-            n_estimators=100,
+            n_estimators=40,
             contamination=0.06,
             random_state=42
         )
@@ -168,6 +163,8 @@ class EnhancedTwoStageAIEngine:
 
         # ---------------- STAGE 2: MACHINE LEARNING (ISOLATION FOREST) ----------------
         feature_vector = np.array([[hr, spo2, temp, bp_sys, bp_dia]])
+        if self.isolation_forest is None:
+            self._train_isolation_forest()
         ml_prediction = int(self.isolation_forest.predict(feature_vector)[0]) # -1 = Anomaly, 1 = Normal
         raw_anomaly_score = float(self.isolation_forest.decision_function(feature_vector)[0])
         
