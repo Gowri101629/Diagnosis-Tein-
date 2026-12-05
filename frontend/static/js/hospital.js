@@ -816,6 +816,12 @@ async function runAdmissionAssessment() {
     );
     updateStepper(4);
     await refreshAllHospitalState();
+    const assessForm = document.getElementById('patientAssessForm');
+    if (assessForm) assessForm.reset();
+    ['admPatientName', 'admPatientAge', 'admCondition', 'admSymptoms'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
   } catch (err) {
     alert(err.message);
   }

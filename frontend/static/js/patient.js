@@ -533,6 +533,9 @@ function initFormHandler() {
       if (res.success) {
         updateTwinDisplay(res.ai_evaluation, payload);
         await loadVitalsHistory();
+        form.reset();
+        const symInput = document.getElementById('symptoms');
+        if (symInput) symInput.value = '';
       }
     } catch (err) {
       console.error('Failed to submit vitals:', err);
