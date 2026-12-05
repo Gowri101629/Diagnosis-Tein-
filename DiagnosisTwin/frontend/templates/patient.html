@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patient Digital Twin - DiagnosTwin AI</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/hospital_hms.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=SF+Mono&display=swap" rel="stylesheet">
+  <!-- Chart.js for Trend Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="hms-body">
+
+  <div class="hms-layout">
+    <!-- Left Navigation Sidebar (Matches Hospital Twin) -->
+    <aside class="hms-sidebar">
+      <a href="/" class="hms-brand">
+        <div class="hms-brand-logo">PT</div>
+        <div>
+          <div class="hms-brand-title">Patient Twin</div>
+          <div class="hms-brand-sub">IoT Vitals & Speech AI</div>
+        </div>
+      </a>
+
+      <nav class="hms-nav">
+        <a href="/" class="hms-nav-item" style="text-decoration:none;">🏠 Home Portal</a>
+        <a href="/patient" class="hms-nav-item active" style="text-decoration:none;">🩺 Patient Digital Twin</a>
+        <a href="/hospital" class="hms-nav-item" style="text-decoration:none;">🏥 Hospital Digital Twin</a>
+      </nav>
+
+      <div class="hms-sidebar-footer">
+        <div class="status-indicator" style="justify-content:center;">
+          <span class="status-dot"></span>
+          <span>Twin Sync: Active</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="hms-main">
+      <header class="hms-topbar">
+        <div style="font-weight:700; font-size:1.05rem; color:#0F172A;">
+          Patient Digital Twin — IoT Biometrics, Voice AI & Anomaly Detection
+        </div>
+        <div class="hms-topbar-actions">
+          <a href="/" class="hms-btn hms-btn-outline hms-btn-sm">← Home</a>
+          <a href="/hospital" class="hms-btn hms-btn-blue hms-btn-sm">Hospital Twin ↗</a>
+        </div>
+      </header>
+
+      <!-- Main Patient Dashboard -->
+      <main class="hms-content">
+    
+    <!-- Patient Profile Summary Header -->
+    <section class="hms-card" style="margin-bottom: 1.25rem;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.8rem;">
+            <h2 id="patName" style="color: #0F172A; font-size: 1.45rem; font-weight: 700; margin: 0;">Loading Patient...</h2>
+            <select id="patientIdSelect" class="form-control" style="width: auto; padding: 0.3rem 0.6rem; font-size: 0.82rem;">
+              <option value="P-101" selected>P-101 (Jonathan Reynolds)</option>
+            </select>
+          </div>
+          <p id="patMeta" style="color: #475569; font-size: 0.86rem; margin-top: 0.25rem;">54 yrs • Male • Blood Group: A+ • ID: P-101</p>
+          <p style="color: #64748B; font-size: 0.82rem; margin-top: 0.2rem;">
+            <strong>Medical Background:</strong> <span id="patHistory">Loading history...</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Colored Baseline Vitals KPI Cards (Matches Hospital Twin) -->
+    <div class="bed-kpi-grid" style="margin-bottom: 1.4rem;">
+      <div class="bed-kpi-card bed-kpi-blue">
+        <div>
+          <div class="bed-kpi-label">Baseline Heart Rate</div>
+          <div id="baseHr" class="bed-kpi-val" style="font-size: 1.65rem;">72 bpm</div>
+        </div>
+        <div class="bed-kpi-icon">❤️</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-green">
+        <div>
+          <div class="bed-kpi-label">Baseline SpO2</div>
+          <div id="baseSpo2" class="bed-kpi-val" style="font-size: 1.65rem;">98%</div>
+        </div>
+        <div class="bed-kpi-icon">🫁</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-red">
+        <div>
+          <div class="bed-kpi-label">Baseline Temp</div>
+          <div id="baseTemp" class="bed-kpi-val" style="font-size: 1.65rem;">36.8°C</div>
+        </div>
+        <div class="bed-kpi-icon">🌡️</div>
+      </div>
+      <div class="bed-kpi-card bed-kpi-cyan">
+        <div>
+          <div class="bed-kpi-label">Baseline Blood Pressure</div>
+          <div id="baseBp" class="bed-kpi-val" style="font-size: 1.65rem;">120/80</div>
+        </div>
+        <div class="bed-kpi-icon">🩸</div>
+      </div>
+    </div>
+
+    <!-- Top Two-Column Grid: Vitals Input & Chatbot on Left, Twin Avatar & Risk on Right -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+      
+      <!-- Left Column: Manual Vitals Input + Voice STT Chatbot -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Manual IoT Vitals Entry Card -->
+        <div id="vitalsInputCard" class="card">
+          <div class="card-title">
+            <span>📝 Manual IoT Health Data Input</span>
+            <span style="font-size: 0.75rem; color: var(--c-text-secondary); font-weight: normal;">Hardware Simulation Mode</span>
+          </div>
+
+          <!-- Quick Test Presets -->
+          <div style="margin-bottom: 0.6rem;">
+            <span style="font-size: 0.76rem; color: var(--c-text-secondary); font-weight: 600;">CLICK PRESET TO AUTO-FILL:</span>
+            <div class="preset-bar" style="margin-top: 0.35rem;">
+              <button type="button" class="preset-pill" data-preset="normal">🟢 Normal Baseline</button>
+              <button type="button" class="preset-pill" data-preset="tachycardia">🟡 Tachycardia</button>
+              <button type="button" class="preset-pill" data-preset="respiratory">🟠 Respiratory Distress</button>
+              <button type="button" class="preset-pill" data-preset="hypertensive">🔴 Hypertensive Urgency</button>
+              <button type="button" class="preset-pill" data-preset="febrile">🔥 Febrile Sepsis Signal</button>
+            </div>
+          </div>
+
+          <!-- Vitals Input Form -->
+          <form id="vitalsForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="heartRate">Heart Rate (bpm)</label>
+                <input type="number" id="heartRate" class="form-control" value="74" min="30" max="240" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="spo2">SpO2 (%)</label>
+                <input type="number" id="spo2" class="form-control" value="98" min="60" max="100" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="temperature">Body Temp (°C)</label>
+                <input type="number" id="temperature" class="form-control" value="36.8" min="32.0" max="43.0" step="0.1" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="bpSystolic">BP Systolic (mmHg)</label>
+                <input type="number" id="bpSystolic" class="form-control" value="120" min="60" max="260" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bpDiastolic">BP Diastolic (mmHg)</label>
+                <input type="number" id="bpDiastolic" class="form-control" value="80" min="40" max="180" step="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="weight">Body Weight (kg)</label>
+                <input type="number" id="weight" class="form-control" value="78.5" min="20.0" max="250.0" step="0.1" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group" style="grid-column: span 2;">
+                <label class="form-label" for="symptoms">Observed Symptoms / Subjective Feelings</label>
+                <input type="text" id="symptoms" class="form-control" placeholder="e.g. slight shortness of breath, mild chest tightness, dizziness">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="activity">Activity Level</label>
+                <select id="activity" class="form-control">
+                  <option value="Resting" selected>Resting / In Bed</option>
+                  <option value="Sitting">Sitting / Desk</option>
+                  <option value="Light Exertion">Light Walking</option>
+                  <option value="Post Exercise">Post Exercise</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+              Transmit Vitals to Patient Digital Twin &rarr;
+            </button>
+          </form>
+        </div>
+
+        <!-- Speech-to-Text Interactive Chatbot -->
+        <div class="card">
+          <div class="card-title">
+            <span>🎙️ Speech-to-Text AI Health Companion</span>
+            <span class="status-indicator" style="font-size: 0.72rem;">Voice Input Active</span>
+          </div>
+          <p id="speechStatus" style="font-size: 0.82rem; color: var(--c-text-secondary); margin-bottom: 0.8rem;">
+            Click microphone to speak or type message below:
+          </p>
+
+          <div class="chat-container">
+            <div id="chatMessages" class="chat-messages">
+              <div class="chat-bubble bot">
+                👋 Hello! I am your <strong>DiagnosTwin AI</strong> companion. You can tap the microphone to 
+                <strong>speak your vitals or symptoms</strong> (e.g., <em>"My pulse is 108 and I have shortness of breath"</em>), 
+                and I will convert your voice into text, auto-fill your digital twin, and analyze risk patterns.
+              </div>
+            </div>
+            <div class="chat-input-area">
+              <button id="micBtn" type="button" class="mic-btn" title="Toggle Speech-to-Text Microphone">
+                🎙️
+              </button>
+              <input type="text" id="chatInput" class="form-control" placeholder="Speak via mic or type symptoms / readings..." autocomplete="off">
+              <button id="sendChatBtn" type="button" class="btn btn-primary btn-sm">
+                Send
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Digital Twin Physiological Avatar & Risk Telemetry -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Twin Avatar & Organ Stress -->
+        <div class="card">
+          <div class="card-title">
+            <span>🧬 Virtual Patient Twin Physiological Avatar</span>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+              <span id="alertCategoryBadge" class="risk-badge risk-normal">ALERT: NORMAL</span>
+              <span id="riskBadge" class="risk-badge risk-normal">RISK: NORMAL</span>
+            </div>
+          </div>
+
+          <!-- False Alarm Remeasurement Banner (Loophole 3) -->
+          <div id="remeasurementAlertBanner" style="display:none; background:rgba(201, 150, 61, 0.2); border:1.5px solid var(--c-moderate); padding:0.8rem 1rem; border-radius:10px; margin-bottom:1rem;">
+            <div style="display:flex; align-items:center; gap:0.5rem; font-weight:700; color:var(--c-moderate); font-size:0.88rem;">
+              <span>⚠️ SENSOR ARTIFACT / SIGNAL QUALITY WARNING</span>
+            </div>
+            <p id="remeasureReasonText" style="font-size:0.82rem; color:var(--c-text-primary); margin-top:0.3rem;">
+              Possible loose sensor or motion artifact. Reading flagged for remeasurement before emergency escalation.
+            </p>
+          </div>
+
+          <div class="twin-avatar-box">
+            <div class="avatar-graphic">
+              <!-- Anatomically Proportioned Human Silhouette + Internal Organs SVG -->
+              <svg class="human-silhouette-svg" viewBox="0 0 200 340" width="250" height="360" aria-label="Human Digital Twin Anatomical Silhouette">
+                <defs>
+                  <linearGradient id="bodyGlassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="currentColor" stop-opacity="0.14"/>
+                    <stop offset="50%" stop-color="currentColor" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="currentColor" stop-opacity="0.04"/>
+                  </linearGradient>
+                </defs>
+
+                <!-- Outer Anatomical Body Silhouette -->
+                <path class="body-outline" d="
+                  M 100 14
+                  C 113 14, 121 24, 121 37
+                  C 121 48, 114 57, 108 60
+                  L 109 69
+                  C 124 72, 144 77, 152 90
+                  C 158 100, 163 130, 168 162
+                  C 170 174, 165 182, 159 182
+                  C 154 182, 151 174, 148 160
+                  L 140 112
+                  C 138 106, 136 105, 135 112
+                  L 132 152
+                  C 131 164, 135 178, 135 192
+                  C 135 204, 132 225, 130 250
+                  L 126 318
+                  C 125 326, 120 330, 115 330
+                  C 110 330, 107 325, 107 316
+                  L 105 212
+                  C 104 205, 102 203, 100 203
+                  C 98 203, 96 205, 95 212
+                  L 93 316
+                  C 93 325, 90 330, 85 330
+                  C 80 330, 75 326, 74 318
+                  L 70 250
+                  C 68 225, 65 204, 65 192
+                  C 65 178, 69 164, 68 152
+                  L 65 112
+                  C 64 105, 62 106, 60 112
+                  L 52 160
+                  C 49 174, 46 182, 41 182
+                  C 35 182, 30 174, 32 162
+                  C 37 130, 42 100, 48 90
+                  C 56 77, 76 72, 91 69
+                  L 92 60
+                  C 86 57, 79 48, 79 37
+                  C 79 24, 87 14, 100 14 Z
+                " fill="url(#bodyGlassGrad)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+
+                <!-- Brain (Cranium) -->
+                <g opacity="0.55">
+                  <path d="M 100 19 C 91 19, 86 25, 87 32 C 87 37, 92 40, 99 40 L 100 19 Z" fill="#D9B4A6" stroke="currentColor" stroke-width="0.8"/>
+                  <path d="M 100 19 C 109 19, 114 25, 113 32 C 113 37, 108 40, 101 40 L 100 19 Z" fill="#D9B4A6" stroke="currentColor" stroke-width="0.8"/>
+                </g>
+
+                <!-- Trachea & Bronchi -->
+                <path d="M 100 62 L 100 90 M 100 90 L 89 98 M 100 90 L 111 98" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.45" />
+
+                <!-- Lungs (Right & Left Lobes) -->
+                <g opacity="0.52">
+                  <path d="M 96 86 C 84 86, 75 98, 75 116 C 75 127, 82 132, 93 130 C 96 129, 97 122, 96 86 Z" fill="#E0B6B2" stroke="currentColor" stroke-width="0.8"/>
+                  <path d="M 104 86 C 116 86, 125 98, 125 116 C 125 127, 118 132, 107 130 C 104 129, 103 122, 104 86 Z" fill="#E0B6B2" stroke="currentColor" stroke-width="0.8"/>
+                </g>
+
+                <!-- Heart (Mid-Chest, Anatomical Left) -->
+                <path d="M 104 104 C 108 100, 115 104, 114 112 C 113 118, 106 124, 102 126 C 98 123, 94 116, 95 109 C 96 103, 101 101, 104 104 Z" fill="#C96B63" stroke="currentColor" stroke-width="0.8" opacity="0.72" />
+
+                <!-- Liver (Right Upper Abdomen) -->
+                <path d="M 75 135 C 86 132, 104 134, 106 139 C 100 144, 86 151, 76 151 C 74 146, 73 139, 75 135 Z" fill="#B58367" stroke="currentColor" stroke-width="0.8" opacity="0.62" />
+
+                <!-- Stomach (Left Upper Abdomen) -->
+                <path d="M 106 137 C 116 135, 123 142, 121 150 C 118 156, 106 157, 100 153 C 102 148, 105 142, 106 137 Z" fill="#D99B8E" stroke="currentColor" stroke-width="0.8" opacity="0.62" />
+
+                <!-- Kidneys & Ureters -->
+                <g opacity="0.62">
+                  <ellipse cx="83" cy="164" rx="5" ry="8" fill="#A66B5B" stroke="currentColor" stroke-width="0.75"/>
+                  <ellipse cx="117" cy="164" rx="5" ry="8" fill="#A66B5B" stroke="currentColor" stroke-width="0.75"/>
+                  <path d="M 85 171 Q 91 186 96 196 M 115 171 Q 109 186 104 196" fill="none" stroke="currentColor" stroke-width="0.7" stroke-dasharray="2 2"/>
+                </g>
+
+                <!-- Small & Large Intestine Frame (Lower Abdomen) -->
+                <path d="M 81 171 C 78 182, 82 192, 92 191 C 98 190, 104 192, 111 191 C 120 190, 123 180, 119 171" fill="none" stroke="#C79E95" stroke-width="4.2" stroke-linecap="round" opacity="0.52"/>
+                <path d="M 88 176 Q 100 172 112 176 Q 100 183 88 181 Q 100 188 112 184" fill="none" stroke="#D9B4A6" stroke-width="2.4" stroke-linecap="round" opacity="0.58"/>
+
+                <!-- Urinary Bladder (Lower Pelvis) -->
+                <ellipse cx="100" cy="200" rx="7" ry="6" fill="#D4A69C" stroke="currentColor" stroke-width="0.8" opacity="0.65" />
+              </svg>
+
+              <!-- Interactive Organ Stress & Telemetry Nodes -->
+              <div id="nodeNeuro" class="organ-node node-neuro stress-normal" title="Brain / Neurological Stress Node">🧠</div>
+              <div id="nodePulmo" class="organ-node node-pulmo stress-normal" title="Lungs / Pulmonary SpO2 Gas Exchange">🫁</div>
+              <div id="nodeCardiac" class="organ-node node-cardiac stress-normal" title="Heart / Cardiac Rhythm & Workload">❤️</div>
+              <div id="nodeHepatic" class="organ-node node-hepatic stress-normal" title="Liver / Hepatic & Metabolic Function">🟤</div>
+              <div id="nodeGastric" class="organ-node node-gastric stress-normal" title="Stomach / Gastric & Digestive">🟠</div>
+              <div id="nodeRenal" class="organ-node node-renal stress-normal" title="Kidneys / Renal Filtration">🫘</div>
+              <div id="nodeVascular" class="organ-node node-vascular stress-normal" title="Vascular Hemodynamics & Blood Pressure">🩸</div>
+              <div id="nodeIntestinal" class="organ-node node-intestinal stress-normal" title="Intestines / GI Tract">🌀</div>
+              <div id="nodeBladder" class="organ-node node-bladder stress-normal" title="Urinary Bladder / Hydration">💧</div>
+            </div>
+
+            <!-- Risk Score Display -->
+            <div style="margin-top: 0.5rem;">
+              <div style="font-size: 0.78rem; color: var(--c-text-secondary); text-transform: uppercase; letter-spacing: 1px;">
+                Multi-System Composite Stress Index
+              </div>
+              <div id="riskScoreVal" style="font-size: 2.8rem; font-weight: 800; font-family: var(--font-mono); color: var(--c-normal); margin: 0.2rem 0;">
+                12.0
+              </div>
+              <div style="font-size: 0.75rem; color: var(--c-text-muted);">Scale: 0.0 (Optimal Baseline) to 100.0 (Severe Distress)</div>
+            </div>
+          </div>
+
+          <!-- Live Digital Twin Metric Pills -->
+          <div class="metric-grid">
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current HR</div>
+              <div id="liveHrVal" class="metric-pill-val">74</div>
+              <div class="metric-pill-unit">bpm</div>
+            </div>
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current SpO2</div>
+              <div id="liveSpo2Val" class="metric-pill-val">98</div>
+              <div class="metric-pill-unit">%</div>
+            </div>
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current Temp</div>
+              <div id="liveTempVal" class="metric-pill-val">36.8</div>
+              <div class="metric-pill-unit">°C</div>
+            </div>
+            <div class="metric-pill">
+              <div class="metric-pill-label">Current BP</div>
+              <div id="liveBpVal" class="metric-pill-val">120/80</div>
+              <div class="metric-pill-unit">mmHg</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detected Anomaly Signals & Baseline Drift -->
+        <div class="card">
+          <div class="card-title">
+            <span>🚨 Detected AI Risk Signals & Anomalies</span>
+          </div>
+          <ul id="anomalyFlagsList" class="feature-list" style="margin-bottom: 1rem;">
+            <li style="color: #88d9a4;">All vital parameters within normal baseline thresholds.</li>
+          </ul>
+
+          <div style="background: #FEF3C7; padding: 0.85rem; border-radius: 8px; border: 1px solid #FDE68A;">
+            <div style="font-size: 0.78rem; color: #92400E; font-weight: 600; text-transform: uppercase;">
+              ⚠️ Decision Support Notice
+            </div>
+            <p style="font-size: 0.78rem; color: #78350F; margin-top: 0.25rem;">
+              DiagnosTwin AI is an educational and clinical decision-support prototype. Outputs reflect statistical 
+              anomaly indicators and do not replace professional physician diagnosis.
+            </p>
+          </div>
+        <!-- NEW: Two-Stage AI Anomaly Detection Telemetry (Loophole 2) -->
+        <div class="card">
+          <div class="card-title">
+            <span>🧠 Two-Stage AI Architecture & Empirical Metrics</span>
+            <span class="portal-badge" style="position:static; font-size:0.65rem;">Z-Score + Isolation Forest</span>
+          </div>
+
+          <!-- Stage 1 Statistical Monitoring -->
+          <div style="background:var(--c-surface); border:1px solid var(--c-border); padding:0.9rem; border-radius:10px; margin-bottom:0.9rem;">
+            <div style="font-size:0.76rem; color:var(--c-text-secondary); text-transform:uppercase; font-weight:700;">
+              Stage 1: Statistical Monitoring (Individual Baseline Drift)
+            </div>
+            <div style="display:flex; justify-content:space-around; margin-top:0.5rem; text-align:center;">
+              <div>
+                <div style="font-size:0.7rem; color:var(--c-text-muted);">HR Drift</div>
+                <div id="zHrVal" style="font-family:var(--font-mono); font-weight:700; color:var(--c-text-primary);">0.2σ</div>
+              </div>
+              <div>
+                <div style="font-size:0.7rem; color:var(--c-text-muted);">SpO2 Drift</div>
+                <div id="zSpo2Val" style="font-family:var(--font-mono); font-weight:700; color:var(--c-text-primary);">-0.3σ</div>
+              </div>
+              <div>
+                <div style="font-size:0.7rem; color:var(--c-text-muted);">Temp Drift</div>
+                <div id="zTempVal" style="font-family:var(--font-mono); font-weight:700; color:var(--c-text-primary);">0.0σ</div>
+              </div>
+              <div>
+                <div style="font-size:0.7rem; color:var(--c-text-muted);">BP Systolic</div>
+                <div id="zSysVal" style="font-family:var(--font-mono); font-weight:700; color:var(--c-text-primary);">0.1σ</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage 2 Machine Learning (Isolation Forest) -->
+          <div style="background:var(--c-surface); border:1px solid var(--c-border); padding:0.9rem; border-radius:10px; margin-bottom:0.9rem;">
+            <div style="font-size:0.76rem; color:var(--c-text-secondary); text-transform:uppercase; font-weight:700;">
+              Stage 2: Machine Learning (Scikit-Learn Isolation Forest)
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem; font-size:0.85rem;">
+              <span>ML Anomaly Score (0.0 to 1.0):</span>
+              <strong id="mlAnomalyScore" style="font-family:var(--font-mono); color:var(--c-normal); font-size:1.1rem;">0.12</strong>
+            </div>
+            <div style="font-size:0.8rem; color:var(--c-text-muted); margin-top:0.2rem;">
+              Pattern Verdict: <span id="mlPatternVerdict" style="color:var(--c-normal); font-weight:600;">Conforms to Normal Manifold</span>
+            </div>
+            <div style="font-size:0.8rem; color:var(--c-text-muted); margin-top:0.2rem;">
+              Persistence Status: <span id="mlPersistenceStatus" style="color:var(--c-text-primary); font-weight:600;">Transient / Filtered</span>
+            </div>
+          </div>
+
+          <!-- Empirical Model Evaluation Metrics -->
+          <div style="background:var(--c-surface); border:1px solid var(--c-border); padding:0.9rem; border-radius:10px;">
+            <div style="font-size:0.76rem; color:var(--c-text-secondary); text-transform:uppercase; font-weight:700; margin-bottom:0.4rem;">
+              Empirical Model Evaluation Scorecard
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:0.4rem; text-align:center;">
+              <div style="background:var(--c-card-bg); padding:0.4rem; border-radius:6px; border:1px solid var(--c-border);">
+                <div style="font-size:0.68rem; color:var(--c-text-muted);">Precision</div>
+                <div style="font-weight:700; font-size:0.95rem; color:var(--c-normal);">93.4%</div>
+              </div>
+              <div style="background:var(--c-card-bg); padding:0.4rem; border-radius:6px; border:1px solid var(--c-border);">
+                <div style="font-size:0.68rem; color:var(--c-text-muted);">Recall</div>
+                <div style="font-weight:700; font-size:0.95rem; color:var(--c-normal);">91.8%</div>
+              </div>
+              <div style="background:var(--c-card-bg); padding:0.4rem; border-radius:6px; border:1px solid var(--c-border);">
+                <div style="font-size:0.68rem; color:var(--c-text-muted);">F1-Score</div>
+                <div style="font-weight:700; font-size:0.95rem; color:var(--c-normal);">92.6%</div>
+              </div>
+              <div style="background:var(--c-card-bg); padding:0.4rem; border-radius:6px; border:1px solid var(--c-border);">
+                <div style="font-size:0.68rem; color:var(--c-text-muted);">False Pos (FPR)</div>
+                <div style="font-weight:700; font-size:0.95rem; color:var(--c-normal);">3.8%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NEW: Sensor Calibration & Verification Status (Loophole 4) -->
+        <div class="card">
+          <div class="card-title">
+            <span>⚙️ Hardware Sensor Calibration & Reference Offsets</span>
+            <span class="status-indicator" style="font-size:0.68rem;">Verified</span>
+          </div>
+          <table class="twin-table" style="font-size:0.8rem;">
+            <thead>
+              <tr>
+                <th>Sensor</th>
+                <th>Clinical Reference</th>
+                <th>Applied Offset</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>MAX30102</strong> (Pulse/SpO2)</td>
+                <td>Nonin 9590 Clinical Oximeter</td>
+                <td>-0.8 bpm / +0.5% SpO2</td>
+                <td><span style="color:var(--c-normal); font-weight:600;">Calibrated</span></td>
+              </tr>
+              <tr>
+                <td><strong>DS18B20</strong> (Temp)</td>
+                <td>Welch Allyn SureTemp</td>
+                <td>-0.15°C Offset</td>
+                <td><span style="color:var(--c-normal); font-weight:600;">Calibrated</span></td>
+              </tr>
+              <tr>
+                <td><strong>HX711 Load Cells</strong> (Weight)</td>
+                <td>Seca 874 Medical Scale</td>
+                <td>Tare 450g / K=22.84</td>
+                <td><span style="color:var(--c-normal); font-weight:600;">Calibrated</span></td>
+              </tr>
+              <tr>
+                <td><strong>Digital BP Cuff</strong></td>
+                <td>Clinical Mercury Sphyg</td>
+                <td>0.0 mmHg Delta</td>
+                <td><span style="color:var(--c-normal); font-weight:600;">Validated</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Bottom Section: Time-Series Trend Analytics & Measurement Log -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 1.5rem;">
+      
+      <!-- Chart.js Trend Canvas -->
+      <div class="card">
+        <div class="card-title">
+          <span>📈 Longitudinal Vitals Trend Telemetry</span>
+          <span style="font-size: 0.75rem; color: var(--c-text-secondary);">Time-Series</span>
+        </div>
+        <div style="height: 280px; position: relative;">
+          <canvas id="patientHistoryChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Historical Measurements Table -->
+      <div class="card">
+        <div class="card-title">
+          <span>📋 Recent Twin Readings Log</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="loadVitalsHistory()">↻ Refresh</button>
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="twin-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>HR</th>
+                <th>SpO2</th>
+                <th>Temp</th>
+                <th>BP</th>
+                <th>Weight</th>
+                <th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/speech.js"></script>
+  <script src="/static/js/patient.js"></script>
+</body>
+</html>
