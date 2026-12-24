@@ -674,8 +674,16 @@
         <!-- ==================== VIEW 7: DEPARTMENTS ==================== -->
         <section id="view-departments" class="hms-view">
           <div class="hms-card">
-            <div class="hms-card-title" style="margin-bottom:0.9rem;">🏢 Hospital Clinical Departments</div>
+            <div class="hms-card-title" style="margin-bottom:0.9rem;">🏢 Hospital Clinical Departments <span style="font-size:0.78rem; font-weight:500; color:#64748B;">(Click any department to view its doctors)</span></div>
             <div id="departmentsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:1rem;"></div>
+          </div>
+
+          <div id="departmentDoctorsPanel" class="hms-card" style="display:none; margin-top:1rem;">
+            <div class="hms-card-header">
+              <div id="departmentDoctorsTitle" class="hms-card-title">👨‍⚕️ Department Doctors</div>
+              <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="document.getElementById('departmentDoctorsPanel').style.display='none'">✕ Close</button>
+            </div>
+            <div id="departmentDoctorsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:0.9rem;"></div>
           </div>
         </section>
 
@@ -774,6 +782,6 @@
   </div>
 
   <script src="/static/js/api.js?v=18"></script>
-  <script src="/static/js/hospital.js?v=19"></script>
+  <script src="/static/js/hospital.js?v=20"></script>
 </body>
 </html>

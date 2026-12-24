@@ -1103,17 +1103,79 @@ async function loadDepartments() {
   const depts = await API.getDepartments();
   const grid = document.getElementById('departmentsGrid');
   if (!grid) return;
-  grid.innerHTML = depts.map(d => `
-    <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-        <strong>${d.name}</strong>
-        <span class="risk-badge risk-normal" style="font-size:0.68rem;">${d.status}</span>
+  grid.innerHTML = depts.map(d => {
+    const safeName = String(d.name || '').replace(/'/g, "\\'");
+    return `
+      <div class="dept-card-clickable" data-dept="${d.name}" onclick="showDepartmentDoctors('${safeName}')"
+           style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0; cursor:pointer; transition:all 0.18s ease;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+          <strong>${d.name}</strong>
+          <span class="risk-badge risk-normal" style="font-size:0.68rem;">${d.status}</span>
+        </div>
+        <div style="font-size:0.8rem; color:#475569;">Head: ${d.head}</div>
+        <div style="font-size:0.78rem; color:#64748B;">${d.wing} • Active Cases: ${d.active_cases}</div>
+        <div style="font-size:0.74rem; color:#2563EB; font-weight:600; margin-top:0.45rem;">View Doctors &rarr;</div>
       </div>
-      <div style="font-size:0.8rem; color:#475569;">Head: ${d.head}</div>
-      <div style="font-size:0.78rem; color:#64748B;">${d.wing} • Active Cases: ${d.active_cases}</div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
+
+window.showDepartmentDoctors = async function(deptName) {
+  const panel = document.getElementById('departmentDoctorsPanel');
+  const titleEl = document.getElementById('departmentDoctorsTitle');
+  const grid = document.getElementById('departmentDoctorsGrid');
+  if (!panel || !grid) return;
+
+  document.querySelectorAll('#departmentsGrid .dept-card-clickable').forEach(el => {
+    const isSel = el.getAttribute('data-dept') === deptName;
+    el.style.borderColor = isSel ? '#2563EB' : '#E2E8F0';
+    el.style.background = isSel ? '#EFF6FF' : '#F8FAFC';
+  });
+
+  panel.style.display = 'block';
+  if (titleEl) titleEl.textContent = `👨‍⚕️ Loading doctors in ${deptName}...`;
+  grid.innerHTML = '<div style="color:#64748B; font-size:0.85rem;">Fetching doctors...</div>';
+
+  try {
+    let docs = [];
+    if (Array.isArray(allDoctorsCache) && allDoctorsCache.length > 0) {
+      docs = allDoctorsCache.filter(doc => (doc.department || '').toLowerCase() === deptName.toLowerCase());
+    }
+    if (docs.length === 0) {
+      docs = await API.getDoctors(deptName, '');
+    }
+    if (titleEl) titleEl.textContent = `👨‍⚕️ ${deptName} — Doctors (${docs.length})`;
+
+    if (!docs.length) {
+      grid.innerHTML = `<div style="color:#64748B; font-size:0.85rem;">No doctors found in ${deptName}.</div>`;
+      return;
+    }
+
+    grid.innerHTML = docs.map(doc => {
+      const st = doc.status || 'On Duty';
+      const badgeCls = st === 'On Duty' ? 'risk-normal' : (st === 'In Surgery' ? 'risk-critical' : 'risk-moderate');
+      return `
+        <div style="background:#FFFFFF; padding:0.9rem 1rem; border-radius:10px; border:1px solid #E2E8F0;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.35rem;">
+            <strong style="color:#0F172A; font-size:0.92rem;">${doc.name}</strong>
+            <span class="risk-badge ${badgeCls}" style="font-size:0.68rem;">${st}</span>
+          </div>
+          <div style="font-size:0.78rem; color:#2563EB; font-weight:600; margin-bottom:0.25rem;">${doc.designation || doc.specialization || deptName}</div>
+          <div style="font-size:0.76rem; color:#475569;">${doc.specialization || ''}</div>
+          <div style="font-size:0.74rem; color:#64748B; margin-top:0.3rem;">
+            ${doc.qualification || 'MD'} • ${doc.experience_years || 5}+ yrs exp
+          </div>
+          <div style="font-size:0.73rem; color:#64748B; margin-top:0.15rem;">
+            ${doc.shift || 'Day Shift'} • ${doc.location || deptName}
+          </div>
+        </div>
+      `;
+    }).join('');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (err) {
+    grid.innerHTML = `<div style="color:#DC2626; font-size:0.85rem;">Error loading doctors: ${err.message}</div>`;
+  }
+};
 
 window.loadFhirDirectory = async function(refresh = false) {
   const orgEl = document.getElementById('fhirOrgsList');
