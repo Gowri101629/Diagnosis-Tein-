@@ -50,7 +50,39 @@ async function initHospitalDataAfterAuth() {
   await loadForecast();
   await loadScenarioComparison();
   await loadIntegratedBridge();
+  startBedsideEmergencyPolling();
 }
+
+function startBedsideEmergencyPolling() {
+  pollBedsideEmergency();
+  setInterval(pollBedsideEmergency, 4000);
+}
+
+async function pollBedsideEmergency() {
+  try {
+    const res = await fetch('/api/iot/bedside-display');
+    if (!res.ok) return;
+    const data = await res.json();
+    const banner = document.getElementById('bedsideEmergencyBanner');
+    const txt = document.getElementById('bedsideEmergencyText');
+    if (!banner || !txt) return;
+    if (data.emergency_active) {
+      const em = data.emergency || {};
+      txt.textContent = `Bed ${em.bed_id || data.bed_id} (${em.patient_name || data.patient_name}) triggered emergency call at ${em.triggered_at || 'now'} • Vitals: ${data.vitals_line}`;
+      banner.style.display = 'flex';
+    } else {
+      banner.style.display = 'none';
+    }
+  } catch (_) {}
+}
+
+window.clearBedsideEmergency = async function() {
+  try {
+    await fetch('/api/iot/emergency-call/clear', { method: 'POST' });
+    const banner = document.getElementById('bedsideEmergencyBanner');
+    if (banner) banner.style.display = 'none';
+  } catch (_) {}
+};
 
 // ---------------- Sidebar Navigation ----------------
 function initSidebarNavigation() {
@@ -75,7 +107,30 @@ function initSidebarNavigation() {
   }
 }
 
+const ROLE_ALLOWED_VIEWS = {
+  ADMIN: ['dashboard', 'doctors', 'patients', 'appointments', 'departments', 'beds', 'reviews', 'reports', 'settings'],
+  DOCTOR: ['dashboard', 'reviews'],
+  NURSE: ['dashboard', 'patients', 'beds', 'reports'],
+  MANAGEMENT: ['doctors', 'departments', 'appointments', 'reports'],
+  PATIENT: ['dashboard', 'appointments', 'reports']
+};
+
+function getCurrentUserRole() {
+  try {
+    const u = JSON.parse(sessionStorage.getItem('diagnostwin_user') || '{}');
+    return (u.role || 'ADMIN').toUpperCase();
+  } catch (_) {
+    return 'ADMIN';
+  }
+}
+
 window.switchHmsView = function(viewName) {
+  const role = getCurrentUserRole();
+  const allowed = ROLE_ALLOWED_VIEWS[role] || ROLE_ALLOWED_VIEWS.ADMIN;
+  if (!allowed.includes(viewName)) {
+    viewName = allowed[0] || 'dashboard';
+  }
+
   document.querySelectorAll('#hmsSidebarNav .hms-nav-item').forEach(b => {
     b.classList.toggle('active', b.getAttribute('data-view') === viewName);
   });
@@ -170,12 +225,31 @@ window.quickRoleLogin = async function(username, password) {
 
 function applyUserToUi(user) {
   const uname = user.username || 'hospital_admin';
-  const role = user.role || 'ADMIN';
+  const role = (user.role || 'ADMIN').toUpperCase();
   document.getElementById('loggedUserName').textContent = uname;
   document.getElementById('loggedUserRole').textContent = role;
   document.getElementById('sidebarAvatar').textContent = role.slice(0, 2);
   const staffLbl = document.getElementById('admStaffNameLabel');
   if (staffLbl) staffLbl.textContent = `${uname} (${role})`;
+
+  const allowed = ROLE_ALLOWED_VIEWS[role] || ROLE_ALLOWED_VIEWS.ADMIN;
+  document.querySelectorAll('#hmsSidebarNav .hms-nav-item[data-view]').forEach(btn => {
+    const view = btn.getAttribute('data-view');
+    btn.style.display = allowed.includes(view) ? '' : 'none';
+  });
+
+  // Hide topbar "Generate Report" button if role cannot access reports
+  const topbarReportBtn = document.querySelector('.hms-topbar-actions button[onclick*="reports"]');
+  if (topbarReportBtn) {
+    topbarReportBtn.style.display = allowed.includes('reports') ? '' : 'none';
+  }
+
+  // Ensure active view is allowed for this role
+  const activeBtn = document.querySelector('#hmsSidebarNav .hms-nav-item.active');
+  const activeView = activeBtn ? activeBtn.getAttribute('data-view') : 'dashboard';
+  if (!allowed.includes(activeView)) {
+    switchHmsView(allowed[0] || 'dashboard');
+  }
 }
 
 // ---------------- Notifications Bell (Reference Image 2) ----------------
@@ -545,6 +619,10 @@ window.loadDoctors = async function() {
                        doc.status === 'In Surgery' ? 'doc-avail-blue' :
                        doc.status === 'On Call' ? 'doc-avail-yellow' : 'doc-avail-grey';
       const statusText = doc.status === 'On Duty' ? '● Available' : (doc.status === 'Off Duty' ? '● On Leave' : (doc.status === 'On Call' ? '● Busy / On Call' : '● In Surgery'));
+      const canTakeAppt = doc.status === 'On Duty';
+      const apptBadgeHtml = canTakeAppt
+        ? `<span style="display:inline-block; margin-top:0.25rem; margin-left:0.35rem; font-size:0.72rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px; background:#ECFDF5; color:#047857; border:1px solid #A7F3D0;">✓ Can Take Appointment</span>`
+        : `<span style="display:inline-block; margin-top:0.25rem; margin-left:0.35rem; font-size:0.72rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px; background:#FEF2F2; color:#B91C1C; border:1px solid #FECACA;">✕ Cannot Take Appointment</span>`;
       const card = document.createElement('div');
       card.className = 'ref2-doc-card';
       card.innerHTML = `
@@ -553,7 +631,7 @@ window.loadDoctors = async function() {
           <div style="flex:1; min-width:0;">
             <div style="font-weight:700; font-size:0.98rem; color:#0F172A;">${doc.name} <span style="font-size:0.72rem; color:#64748B; font-weight:500;">(${doc.id})</span></div>
             <div style="font-size:0.8rem; color:#475569;">${doc.department} • ${doc.specialization}</div>
-            <span class="ref1-bed-badge ${badgeCls}" style="margin-top:0.25rem;">${statusText}</span>
+            <span class="ref1-bed-badge ${badgeCls}" style="margin-top:0.25rem;">${statusText}</span>${apptBadgeHtml}
           </div>
         </div>
         <div class="ref2-doc-metrics">
@@ -953,70 +1031,68 @@ function saveSessionReviewCache(assessmentId, reviewObj) {
   } catch (_) {}
 }
 
+let selectedReviewDeptFilter = 'All';
+let selectedReviewDocFilter = 'All';
+
+function buildReviewCardHtml(a) {
+  return `
+    <div style="border:1px solid #E2E8F0; border-radius:10px; padding:1rem; background:#FFFFFF;">
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.65rem;">
+        <div>
+          <strong style="font-size:0.98rem; color:#0F172A;">${a.patient_name}</strong> (${a.age || '--'}y, ${a.gender || '--'})
+          <span style="font-size:0.75rem; color:#64748B; margin-left:0.5rem;">Assessment #${a.id}</span>
+        </div>
+        <span class="risk-badge risk-moderate">Pending Review</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:0.7rem; margin-bottom:0.8rem; font-size:0.82rem;">
+        <div style="background:#F8FAFC; padding:0.7rem; border-radius:8px; border:1px solid #E2E8F0;">
+          <strong>Patient &amp; IoT Vitals:</strong><br>
+          HR: ${a.heart_rate} bpm | SpO2: ${a.spo2}% | BP: ${a.bp_systolic}/${a.bp_diastolic} | Temp: ${a.temperature}°C<br>
+          <strong>Symptoms:</strong> ${a.symptoms}
+        </div>
+        <div style="background:#F8FAFC; padding:0.7rem; border-radius:8px; border:1px solid #E2E8F0;">
+          <strong>AI Preliminary Assessment:</strong><br>
+          ${a.preliminary_diagnosis}<br>
+          <strong>Abnormalities:</strong> ${a.abnormal_parameters}<br>
+          <strong>Severity:</strong> ${a.severity_level} (${a.emergency_priority})
+        </div>
+      </div>
+      <details open>
+        <summary style="cursor:pointer; font-weight:600; font-size:0.84rem; color:#2563EB; margin-bottom:0.6rem;">👨‍⚕️ Doctor Review &amp; Final Clinical Authority</summary>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.65rem;">
+          <input type="text" id="revDx-${a.id}" class="form-control" placeholder="Final Clinical Diagnosis" value="${a.preliminary_diagnosis}">
+          <input type="text" id="revObs-${a.id}" class="form-control" placeholder="Doctor Observations" value="">
+          <input type="text" id="revTests-${a.id}" class="form-control" placeholder="Recommended Investigations / Tests" value="ECG, CBC, Chest X-Ray">
+          <input type="text" id="revPlan-${a.id}" class="form-control" placeholder="Treatment Plan" value="${a.recommended_care_pathway}">
+          <input type="text" id="revMeds-${a.id}" class="form-control" placeholder="Medication Prescriptions" value="">
+          <input type="text" id="revFollow-${a.id}" class="form-control" placeholder="Follow-up Instructions" value="Monitor vitals q4h">
+        </div>
+        <div style="display:flex; gap:0.5rem; margin-top:0.7rem; flex-wrap:wrap;">
+          <button type="button" class="hms-btn hms-btn-primary hms-btn-sm" onclick="submitReviewDecision(${a.id}, 'Approved', '${a.recommended_doctor_id || 'doc-1'}', '${(a.recommended_doctor_name || 'Dr. Elena Vance').replace(/'/g, "\\'")}')">✓ Approve AI Assessment</button>
+          <button type="button" class="hms-btn hms-btn-blue hms-btn-sm" onclick="submitReviewDecision(${a.id}, 'Modified', '${a.recommended_doctor_id || 'doc-1'}', '${(a.recommended_doctor_name || 'Dr. Elena Vance').replace(/'/g, "\\'")}')">✎ Modify &amp; Finalize Diagnosis</button>
+          <button type="button" class="hms-btn hms-btn-danger hms-btn-sm" onclick="submitReviewDecision(${a.id}, 'Rejected', '${a.recommended_doctor_id || 'doc-1'}', '${(a.recommended_doctor_name || 'Dr. Elena Vance').replace(/'/g, "\\'")}')">✕ Reject AI Assessment</button>
+        </div>
+      </details>
+    </div>
+  `;
+}
+
 window.loadAiReviews = async function() {
   try {
     const items = await API.getAiAssessments();
     const sessionCache = getSessionReviewsCache();
     const container = document.getElementById('aiReviewsList');
     if (!container) return;
-    container.innerHTML = '';
 
-    let remainingPending = 0;
-    items.forEach(a => {
+    // Only keep pending (unapproved/unreviewed) assessments in the AI Diagnosis Review queue
+    const pendingItems = (items || []).filter(a => {
       const cached = sessionCache[String(a.id)];
       const rev = a.latest_review || (cached ? cached.latest_review : null);
       const displayStatus = (a.latest_review || !cached) ? a.status : cached.status;
-      if (displayStatus === 'Pending Review') remainingPending++;
-      const box = document.createElement('div');
-      box.style.cssText = 'border:1px solid #E2E8F0; border-radius:12px; padding:1.1rem; background:#F8FAFC;';
-      box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.7rem;">
-          <div>
-            <strong style="font-size:1rem; color:#0F172A;">${a.patient_name}</strong> (${a.age || '--'}y, ${a.gender || '--'})
-            <span style="font-size:0.76rem; color:#64748B; margin-left:0.5rem;">Assessment #${a.id}</span>
-          </div>
-          <span class="risk-badge ${displayStatus === 'Pending Review' ? 'risk-moderate' : 'risk-normal'}">${displayStatus}</span>
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:0.75rem; margin-bottom:0.9rem; font-size:0.82rem;">
-          <div style="background:#fff; padding:0.75rem; border-radius:8px; border:1px solid #E2E8F0;">
-            <strong>Patient & IoT Vitals:</strong><br>
-            HR: ${a.heart_rate} bpm | SpO2: ${a.spo2}% | BP: ${a.bp_systolic}/${a.bp_diastolic} | Temp: ${a.temperature}°C<br>
-            <strong>Symptoms:</strong> ${a.symptoms}
-          </div>
-          <div style="background:#fff; padding:0.75rem; border-radius:8px; border:1px solid #E2E8F0;">
-            <strong>AI Preliminary Assessment:</strong><br>
-            ${a.preliminary_diagnosis}<br>
-            <strong>Abnormalities:</strong> ${a.abnormal_parameters}<br>
-            <strong>Severity:</strong> ${a.severity_level} (${a.emergency_priority}) • <strong>Dept:</strong> ${a.recommended_department}
-          </div>
-        </div>
-        ${rev ? `
-          <div style="background:#ECFDF5; border:1px solid #A7F3D0; padding:0.8rem; border-radius:8px; font-size:0.82rem; margin-bottom:0.6rem;">
-            <strong>Doctor Final Review (${rev.decision} by ${rev.doctor_name} @ ${rev.reviewed_at}):</strong><br>
-            <strong>Final Diagnosis:</strong> ${rev.final_diagnosis} | <strong>Tests:</strong> ${rev.recommended_tests || 'None'}<br>
-            <strong>Treatment Plan:</strong> ${rev.treatment_plan || '--'} | <strong>Rx:</strong> ${rev.medication_prescriptions || '--'}
-          </div>
-        ` : ''}
-        <details ${!rev ? 'open' : ''}>
-          <summary style="cursor:pointer; font-weight:600; font-size:0.84rem; color:#2563EB; margin-bottom:0.6rem;">👨‍⚕️ Doctor Review & Final Clinical Authority</summary>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.65rem;">
-            <input type="text" id="revDx-${a.id}" class="form-control" placeholder="Final Clinical Diagnosis" value="${rev ? rev.final_diagnosis : a.preliminary_diagnosis}">
-            <input type="text" id="revObs-${a.id}" class="form-control" placeholder="Doctor Observations" value="${rev ? (rev.doctor_observations || '') : ''}">
-            <input type="text" id="revTests-${a.id}" class="form-control" placeholder="Recommended Investigations / Tests" value="${rev ? (rev.recommended_tests || '') : 'ECG, CBC, Chest X-Ray'}">
-            <input type="text" id="revPlan-${a.id}" class="form-control" placeholder="Treatment Plan" value="${rev ? (rev.treatment_plan || '') : a.recommended_care_pathway}">
-            <input type="text" id="revMeds-${a.id}" class="form-control" placeholder="Medication Prescriptions" value="${rev ? (rev.medication_prescriptions || '') : ''}">
-            <input type="text" id="revFollow-${a.id}" class="form-control" placeholder="Follow-up Instructions" value="${rev ? (rev.follow_up_instructions || '') : 'Monitor vitals q4h'}">
-          </div>
-          <div style="display:flex; gap:0.5rem; margin-top:0.7rem; flex-wrap:wrap;">
-            <button type="button" class="hms-btn hms-btn-primary hms-btn-sm" onclick="submitReviewDecision(${a.id}, 'Approved', '${a.recommended_doctor_id || 'doc-1'}', '${(a.recommended_doctor_name || 'Dr. Elena Vance').replace(/'/g, "\\'")}')">✓ Approve AI Assessment</button>
-            <button type="button" class="hms-btn hms-btn-blue hms-btn-sm" onclick="submitReviewDecision(${a.id}, 'Modified', '${a.recommended_doctor_id || 'doc-1'}', '${(a.recommended_doctor_name || 'Dr. Elena Vance').replace(/'/g, "\\'")}')">✎ Modify & Finalize Diagnosis</button>
-            <button type="button" class="hms-btn hms-btn-danger hms-btn-sm" onclick="submitReviewDecision(${a.id}, 'Rejected', '${a.recommended_doctor_id || 'doc-1'}', '${(a.recommended_doctor_name || 'Dr. Elena Vance').replace(/'/g, "\\'")}')">✕ Reject AI Assessment</button>
-          </div>
-        </details>
-      `;
-      container.appendChild(box);
+      return !rev && displayStatus === 'Pending Review';
     });
 
+    const remainingPending = pendingItems.length;
     const badgeEl = document.getElementById('pendingReviewBadge');
     const dashRevEl = document.getElementById('dashPendingReviews');
     if (badgeEl) {
@@ -1024,6 +1100,103 @@ window.loadAiReviews = async function() {
       badgeEl.style.display = remainingPending > 0 ? '' : 'none';
     }
     if (dashRevEl) dashRevEl.textContent = remainingPending;
+
+    container.innerHTML = '';
+    if (pendingItems.length === 0) {
+      container.innerHTML = '<div style="padding:1.25rem; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:10px; color:#065F46; font-size:0.88rem;">✅ All AI Diagnosis Reviews have been completed! Approved reviews are available in <strong>Reports</strong>.</div>';
+      return;
+    }
+
+    // Build Department & Doctor filter dropdowns
+    const allDepts = Array.from(new Set(pendingItems.map(a => a.recommended_department || 'General Medicine'))).sort();
+    if (selectedReviewDeptFilter !== 'All' && !allDepts.includes(selectedReviewDeptFilter)) {
+      selectedReviewDeptFilter = 'All';
+    }
+    const deptFiltered = selectedReviewDeptFilter === 'All'
+      ? pendingItems
+      : pendingItems.filter(a => (a.recommended_department || 'General Medicine') === selectedReviewDeptFilter);
+
+    const allDocs = Array.from(new Set(deptFiltered.map(a => a.recommended_doctor_name || 'Duty Physician'))).sort();
+    if (selectedReviewDocFilter !== 'All' && !allDocs.includes(selectedReviewDocFilter)) {
+      selectedReviewDocFilter = 'All';
+    }
+    const visibleItems = selectedReviewDocFilter === 'All'
+      ? deptFiltered
+      : deptFiltered.filter(a => (a.recommended_doctor_name || 'Duty Physician') === selectedReviewDocFilter);
+
+    const filterBar = document.createElement('div');
+    filterBar.style.cssText = 'display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 0.95rem; margin-bottom:0.5rem;';
+    filterBar.innerHTML = `
+      <div style="display:flex; align-items:center; gap:0.45rem;">
+        <label for="revDeptFilter" style="font-size:0.8rem; font-weight:700; color:#334155;">🏢 Department:</label>
+        <select id="revDeptFilter" class="form-control" style="width:auto; padding:0.3rem 0.6rem; font-size:0.82rem;">
+          <option value="All">All Departments (${pendingItems.length})</option>
+          ${allDepts.map(d => `<option value="${d}" ${selectedReviewDeptFilter === d ? 'selected' : ''}>${d}</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:flex; align-items:center; gap:0.45rem;">
+        <label for="revDocFilter" style="font-size:0.8rem; font-weight:700; color:#334155;">👨‍⚕️ Doctor:</label>
+        <select id="revDocFilter" class="form-control" style="width:auto; padding:0.3rem 0.6rem; font-size:0.82rem;">
+          <option value="All">All Doctors (${deptFiltered.length})</option>
+          ${allDocs.map(doc => `<option value="${doc}" ${selectedReviewDocFilter === doc ? 'selected' : ''}>${doc}</option>`).join('')}
+        </select>
+      </div>
+    `;
+    container.appendChild(filterBar);
+
+    document.getElementById('revDeptFilter')?.addEventListener('change', (e) => {
+      selectedReviewDeptFilter = e.target.value;
+      selectedReviewDocFilter = 'All';
+      loadAiReviews();
+    });
+    document.getElementById('revDocFilter')?.addEventListener('change', (e) => {
+      selectedReviewDocFilter = e.target.value;
+      loadAiReviews();
+    });
+
+    // Group visible pending reviews by Department -> Doctor
+    const deptMap = {};
+    visibleItems.forEach(a => {
+      const dept = a.recommended_department || 'General Medicine';
+      const doc = a.recommended_doctor_name || 'Duty Physician';
+      if (!deptMap[dept]) deptMap[dept] = {};
+      if (!deptMap[dept][doc]) deptMap[dept][doc] = [];
+      deptMap[dept][doc].push(a);
+    });
+
+    Object.keys(deptMap).sort().forEach(deptName => {
+      const docsInDept = deptMap[deptName];
+      const deptCount = Object.values(docsInDept).reduce((sum, arr) => sum + arr.length, 0);
+
+      const deptSection = document.createElement('div');
+      deptSection.style.cssText = 'border:1px solid #CBD5E1; border-radius:12px; padding:1rem; background:#F8FAFC;';
+
+      const deptHeader = document.createElement('div');
+      deptHeader.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem; padding-bottom:0.55rem; border-bottom:1px solid #E2E8F0;';
+      deptHeader.innerHTML = `
+        <strong style="font-size:1.02rem; color:#0F172A;">🏢 ${deptName}</strong>
+        <span style="font-size:0.75rem; font-weight:700; background:#DBEAFE; color:#1D4ED8; padding:0.2rem 0.6rem; border-radius:999px;">${deptCount} Pending</span>
+      `;
+      deptSection.appendChild(deptHeader);
+
+      Object.keys(docsInDept).sort().forEach(docName => {
+        const docReviews = docsInDept[docName];
+        const docGroup = document.createElement('div');
+        docGroup.style.cssText = 'margin-bottom:0.9rem;';
+        docGroup.innerHTML = `
+          <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.55rem;">
+            <span style="font-size:0.88rem; font-weight:700; color:#1E40AF;">👨‍⚕️ ${docName}</span>
+            <span style="font-size:0.72rem; font-weight:600; background:#E2E8F0; color:#334155; padding:0.15rem 0.5rem; border-radius:999px;">${docReviews.length} ${docReviews.length === 1 ? 'review' : 'reviews'}</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:0.75rem;">
+            ${docReviews.map(buildReviewCardHtml).join('')}
+          </div>
+        `;
+        deptSection.appendChild(docGroup);
+      });
+
+      container.appendChild(deptSection);
+    });
   } catch (err) {
     console.error('Error loading AI reviews:', err);
   }
@@ -1413,6 +1586,84 @@ window.loadAuditLogs = async function() {
   tbody.innerHTML = logs.map(l => `<tr><td>${l.timestamp}</td><td>${l.user_role}</td><td>${l.username}</td><td>${l.action}</td><td><code>${l.resource_accessed || '--'}</code></td><td>${l.status}</td></tr>`).join('');
 };
 
+let cachedClinicalReports = [];
+
+function renderClinicalReportDetail(idx) {
+  const detailBox = document.getElementById('clinicalReportDetailBox');
+  const r = cachedClinicalReports[idx];
+  if (!detailBox || !r) return;
+
+  const decColor = r.decision === 'Approved' ? '#047857' : (r.decision === 'Modified' ? '#B45309' : '#B91C1C');
+  const decBg = r.decision === 'Approved' ? '#ECFDF5' : (r.decision === 'Modified' ? '#FFFBEB' : '#FEF2F2');
+  const plan = r.treatment_plan || r.saved_plan_details || '--';
+  const meds = r.medication_prescriptions || r.saved_medications || '--';
+  const follow = r.follow_up_instructions || r.saved_follow_up || '--';
+  const adm = r.admission;
+  const dis = r.discharge;
+
+  detailBox.style.display = 'block';
+  detailBox.innerHTML = `
+    <div style="border:1.5px solid #93C5FD; border-radius:12px; padding:1.15rem 1.25rem; background:#FFFFFF; margin-top:0.5rem;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.6rem; border-bottom:1px solid #F1F5F9; padding-bottom:0.7rem; margin-bottom:0.85rem;">
+        <div>
+          <strong style="font-size:1.08rem; color:#0F172A;">${r.patient_name || 'Patient'}</strong>
+          <span style="font-size:0.8rem; color:#64748B; margin-left:0.4rem;">(${r.assessment_patient_id || 'N/A'} • Assessment #${r.assessment_id})</span>
+          <div style="font-size:0.8rem; color:#475569; margin-top:0.2rem;">
+            Reviewed by <strong>${r.doctor_name || 'Attending Physician'}</strong> • ${r.reviewed_at || r.treatment_created_at || ''}
+          </div>
+        </div>
+        <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
+          <span class="sev-badge sev-${(r.severity_level || 'moderate').toLowerCase()}">${r.severity_level || 'Assessed'}${r.recommended_department ? ' • ' + r.recommended_department : ''}</span>
+          <span style="font-size:0.75rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:999px; background:${decBg}; color:${decColor}; border:1px solid ${decColor}33;">
+            ${r.decision}
+          </span>
+          <button type="button" class="hms-btn hms-btn-outline hms-btn-sm" onclick="document.getElementById('clinicalReportDetailBox').style.display='none'">✕ Close</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.8rem; margin-bottom:0.85rem;">
+        <div style="background:#F8FAFC; padding:0.75rem 0.9rem; border-radius:8px; border:1px solid #E2E8F0;">
+          <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:#64748B; margin-bottom:0.25rem;">Vitals &amp; Symptoms</div>
+          <div style="font-size:0.82rem; color:#1E293B; line-height:1.45;">
+            HR: <strong>${r.heart_rate ?? '--'}</strong> bpm • SpO2: <strong>${r.spo2 ?? '--'}%</strong><br>
+            Temp: <strong>${r.temperature ?? '--'}°C</strong> • BP: <strong>${r.bp_systolic ?? '--'}/${r.bp_diastolic ?? '--'}</strong><br>
+            Symptoms: <em>${r.symptoms || 'None reported'}</em>
+          </div>
+        </div>
+
+        <div style="background:#EFF6FF; padding:0.75rem 0.9rem; border-radius:8px; border:1px solid #BFDBFE;">
+          <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:#1D4ED8; margin-bottom:0.25rem;">AI &amp; Physician Diagnosis</div>
+          <div style="font-size:0.82rem; color:#1E293B; line-height:1.45;">
+            <strong>Final Diagnosis:</strong> ${r.final_diagnosis || '--'}<br>
+            <strong>AI Assessment:</strong> ${r.preliminary_diagnosis || r.recommended_care_pathway || '--'}<br>
+            <strong>Observations:</strong> ${r.doctor_observations || '--'}<br>
+            <strong>Tests Ordered:</strong> ${r.recommended_tests || '--'}
+          </div>
+        </div>
+
+        <div style="background:#ECFDF5; padding:0.75rem 0.9rem; border-radius:8px; border:1px solid #A7F3D0;">
+          <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:#047857; margin-bottom:0.25rem;">Treatment Done &amp; Care Plan</div>
+          <div style="font-size:0.82rem; color:#065F46; line-height:1.45;">
+            <strong>Treatment Administered:</strong> ${plan}<br>
+            <strong>Medications (Rx):</strong> ${meds}<br>
+            <strong>Follow-Up Plan:</strong> ${follow}
+          </div>
+        </div>
+      </div>
+
+      ${adm || dis ? `
+        <div style="font-size:0.78rem; color:#475569; background:#F8FAFC; padding:0.55rem 0.8rem; border-radius:8px; border:1px solid #E2E8F0;">
+          ${adm ? `<strong>Hospital Admission:</strong> Bed ${adm.bed_id} (${adm.ward_type}) • Attending: ${adm.assigned_doctor_name || '--'} • Status: ${adm.status}` : ''}
+          ${dis ? ` &nbsp;|&nbsp; <strong>Discharged:</strong> ${dis.discharged_at} — ${dis.discharge_summary || ''}` : ''}
+        </div>
+      ` : ''}
+    </div>
+  `;
+  detailBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+window.renderClinicalReportDetail = renderClinicalReportDetail;
+
 window.loadClinicalReports = async function() {
   const container = document.getElementById('clinicalReportsContainer');
   if (!container) return;
@@ -1423,78 +1674,33 @@ window.loadClinicalReports = async function() {
     const extraReports = Object.values(sessionCache)
       .filter(c => c && c.latest_review && !seenIds.has(String(c.latest_review.assessment_id)))
       .map(c => c.latest_review);
-    const reports = [...extraReports, ...(serverReports || [])];
-    if (!reports.length) {
-      container.innerHTML = '<div style="color:#64748B; font-size:0.86rem; padding:0.75rem; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:8px;">No finalized AI Diagnosis Review & Treatment reports yet. Approve or modify an assessment in <strong>AI Diagnosis Review</strong> to generate a full report here.</div>';
+    cachedClinicalReports = [...extraReports, ...(serverReports || [])];
+    if (!cachedClinicalReports.length) {
+      container.innerHTML = '<div style="color:#64748B; font-size:0.86rem; padding:0.75rem; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:8px;">No finalized AI Diagnosis Review &amp; Treatment reports yet. Approve or modify an assessment in <strong>AI Diagnosis Review</strong> to generate a full report here.</div>';
       return;
     }
 
-    container.innerHTML = reports.map(r => {
-      const decColor = r.decision === 'Approved' ? '#047857' : (r.decision === 'Modified' ? '#B45309' : '#B91C1C');
-      const decBg = r.decision === 'Approved' ? '#ECFDF5' : (r.decision === 'Modified' ? '#FFFBEB' : '#FEF2F2');
-      const plan = r.treatment_plan || r.saved_plan_details || '--';
-      const meds = r.medication_prescriptions || r.saved_medications || '--';
-      const follow = r.follow_up_instructions || r.saved_follow_up || '--';
-      const adm = r.admission;
-      const dis = r.discharge;
-
-      return `
-        <div style="border:1px solid #E2E8F0; border-radius:12px; padding:1.1rem 1.2rem; background:#FFFFFF;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.6rem; border-bottom:1px solid #F1F5F9; padding-bottom:0.7rem; margin-bottom:0.8rem;">
-            <div>
-              <strong style="font-size:1.02rem; color:#0F172A;">${r.patient_name || 'Patient'}</strong>
-              <span style="font-size:0.78rem; color:#64748B; margin-left:0.4rem;">(${r.assessment_patient_id || 'N/A'} • Assessment #${r.assessment_id})</span>
-              <div style="font-size:0.8rem; color:#475569; margin-top:0.2rem;">
-                Reviewed by <strong>${r.doctor_name || 'Attending Physician'}</strong> • ${r.reviewed_at || r.treatment_created_at || ''}
-              </div>
-            </div>
-            <div style="display:flex; gap:0.45rem; align-items:center;">
-              <span class="sev-badge sev-${(r.severity_level || 'moderate').toLowerCase()}">${r.severity_level || 'Assessed'}${r.recommended_department ? ' • ' + r.recommended_department : ''}</span>
-              <span style="font-size:0.75rem; font-weight:700; padding:0.25rem 0.65rem; border-radius:999px; background:${decBg}; color:${decColor}; border:1px solid ${decColor}33;">
-                ${r.decision}
-              </span>
-            </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.8rem; margin-bottom:0.85rem;">
-            <div style="background:#F8FAFC; padding:0.7rem 0.85rem; border-radius:8px; border:1px solid #E2E8F0;">
-              <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:#64748B; margin-bottom:0.25rem;">Vitals &amp; Symptoms</div>
-              <div style="font-size:0.82rem; color:#1E293B; line-height:1.45;">
-                HR: <strong>${r.heart_rate ?? '--'}</strong> bpm • SpO2: <strong>${r.spo2 ?? '--'}%</strong><br>
-                Temp: <strong>${r.temperature ?? '--'}°C</strong> • BP: <strong>${r.bp_systolic ?? '--'}/${r.bp_diastolic ?? '--'}</strong><br>
-                Symptoms: <em>${r.symptoms || 'None reported'}</em>
-              </div>
-            </div>
-
-            <div style="background:#EFF6FF; padding:0.7rem 0.85rem; border-radius:8px; border:1px solid #BFDBFE;">
-              <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:#1D4ED8; margin-bottom:0.25rem;">AI &amp; Physician Diagnosis</div>
-              <div style="font-size:0.82rem; color:#1E293B; line-height:1.45;">
-                <strong>Final Diagnosis:</strong> ${r.final_diagnosis || '--'}<br>
-                <strong>AI Assessment:</strong> ${r.preliminary_diagnosis || r.recommended_care_pathway || '--'}<br>
-                <strong>Observations:</strong> ${r.doctor_observations || '--'}<br>
-                <strong>Tests Ordered:</strong> ${r.recommended_tests || '--'}
-              </div>
-            </div>
-
-            <div style="background:#ECFDF5; padding:0.7rem 0.85rem; border-radius:8px; border:1px solid #A7F3D0;">
-              <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:#047857; margin-bottom:0.25rem;">Treatment Done &amp; Care Plan</div>
-              <div style="font-size:0.82rem; color:#065F46; line-height:1.45;">
-                <strong>Treatment Administered:</strong> ${plan}<br>
-                <strong>Medications (Rx):</strong> ${meds}<br>
-                <strong>Follow-Up Plan:</strong> ${follow}
-              </div>
-            </div>
-          </div>
-
-          ${adm || dis ? `
-            <div style="font-size:0.78rem; color:#475569; background:#F8FAFC; padding:0.55rem 0.8rem; border-radius:8px; border:1px solid #E2E8F0;">
-              ${adm ? `<strong>Hospital Admission:</strong> Bed ${adm.bed_id} (${adm.ward_type}) • Attending: ${adm.assigned_doctor_name || '--'} • Status: ${adm.status}` : ''}
-              ${dis ? ` &nbsp;|&nbsp; <strong>Discharged:</strong> ${dis.discharged_at} — ${dis.discharge_summary || ''}` : ''}
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }).join('');
+    container.innerHTML = `
+      <div style="overflow-x:auto;">
+        <table class="twin-table">
+          <thead>
+            <tr>
+              <th>Patient Name</th>
+              <th>Patient ID</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${cachedClinicalReports.map((r, idx) => `
+              <tr onclick="renderClinicalReportDetail(${idx})" style="cursor:pointer;" title="Click to view full report details">
+                <td><strong style="color:#1D4ED8; text-decoration:underline;">${r.patient_name || 'Patient'}</strong></td>
+                <td><code style="cursor:pointer; color:#0F172A; font-weight:600;">${r.assessment_patient_id || ('#' + r.assessment_id)}</code></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div id="clinicalReportDetailBox" style="display:none;"></div>
+    `;
   } catch (err) {
     container.innerHTML = `<div style="color:#DC2626; font-size:0.85rem;">Error loading clinical reports: ${err.message}</div>`;
   }

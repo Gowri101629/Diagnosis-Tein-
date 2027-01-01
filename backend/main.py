@@ -444,8 +444,10 @@ def hospital_login(creds: LoginRequest):
         "doctor": ("DOCTOR", "Attending Physician"),
         "nurse": ("NURSE", "Registered Charge Nurse"),
         "patient": ("PATIENT", "Patient Portal User"),
+        "hospital_mgmt": ("MANAGEMENT", "Hospital Management Officer"),
+        "management": ("MANAGEMENT", "Hospital Management Officer"),
     }
-    if u in role_map and p in ["hospital123", "twin@hospital2026", "admin123", "diagnostwin", "doctor123", "nurse123", "patient123"]:
+    if u in role_map and p in ["hospital123", "twin@hospital2026", "admin123", "diagnostwin", "doctor123", "nurse123", "patient123", "mgmt123"]:
         role, title = role_map[u]
         security_module.log_audit_event(role, creds.username, "USER_LOGIN", "Hospital Digital Twin Portal")
         return {
