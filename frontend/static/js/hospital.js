@@ -848,9 +848,14 @@ async function runAdmissionAssessment() {
     document.getElementById('assessDeptSpecText').textContent = `${assess.recommended_department} (${assess.recommended_specialization})`;
     document.getElementById('assessPathwayText').textContent = assess.recommended_care_pathway;
 
-    document.getElementById('aiBedRecSummary').textContent = `Recommended Bed: ${assess.recommended_bed_id || 'Check Available'} • ${assess.recommended_ward} (${assess.severity_level}${assess.severity_score != null ? ' • Acuity ' + assess.severity_score + '/100' : ''})`;
+    if (assess.bed_recommended && assess.recommended_bed_id) {
+      document.getElementById('aiBedRecSummary').textContent = `Recommended Bed: ${assess.recommended_bed_id} • ${assess.recommended_ward} (${assess.severity_level}${assess.severity_score != null ? ' • Acuity ' + assess.severity_score + '/100' : ''})`;
+      document.getElementById('selectedBedLabel').textContent = assess.recommended_bed_id;
+    } else {
+      document.getElementById('aiBedRecSummary').textContent = `No Bed Recommended — ${assess.recommended_ward} (${assess.severity_level}${assess.severity_score != null ? ' • Acuity ' + assess.severity_score + '/100' : ''})`;
+      document.getElementById('selectedBedLabel').textContent = 'Not Required (Outpatient)';
+    }
     document.getElementById('assessReasonText').textContent = `Reason: ${assess.reason}`;
-    document.getElementById('selectedBedLabel').textContent = assess.recommended_bed_id || '--';
 
     await loadWorkflowDoctors(
       assess.recommended_ward,

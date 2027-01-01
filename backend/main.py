@@ -1003,17 +1003,25 @@ def assess_patient_for_bed(data: PatientAssessmentInput):
         rec_dept = "General Medicine"
         care_pathway = "CBC, metabolic panel, vital sign trending, supportive hydration & physician evaluation."
 
-    # Find top recommended available bed prioritized by seriousness tier
+    # Recommend a hospital bed ONLY in serious conditions (Critical or Elevated) based on vitals, symptoms, and AI review
+    is_serious = severity_level in ("Critical", "Elevated")
     rec_bed_id = None
-    for tier_ward in bed_tier_order:
-        rec_bed_rows = db.execute_query(
-            "SELECT id, ward_type FROM beds WHERE ward_type = ? AND status = 'Available' ORDER BY id ASC LIMIT 1",
-            (tier_ward,)
+    if is_serious:
+        for tier_ward in bed_tier_order:
+            rec_bed_rows = db.execute_query(
+                "SELECT id, ward_type FROM beds WHERE ward_type = ? AND status = 'Available' ORDER BY id ASC LIMIT 1",
+                (tier_ward,)
+            )
+            if rec_bed_rows:
+                rec_bed_id = rec_bed_rows[0]["id"]
+                recommended_ward = rec_bed_rows[0]["ward_type"]
+                break
+    else:
+        recommended_ward = "No Bed Required (Outpatient / Monitoring)"
+        summary_reason = (
+            f"Vitals, symptoms, and AI review classify this case as {severity_level} (not a serious inpatient emergency). "
+            "No hospital bed is recommended; outpatient consultation or routine monitoring is advised."
         )
-        if rec_bed_rows:
-            rec_bed_id = rec_bed_rows[0]["id"]
-            recommended_ward = rec_bed_rows[0]["ward_type"]
-            break
 
     doc_rec_res = recommend_doctors(DoctorRecommendInput(
         ward_type=recommended_ward,
@@ -1064,6 +1072,7 @@ def assess_patient_for_bed(data: PatientAssessmentInput):
         "recommended_care_pathway": care_pathway,
         "recommended_ward": recommended_ward,
         "recommended_bed_id": rec_bed_id,
+        "bed_recommended": is_serious,
         "recommended_doctor": top_doc,
         "reason": summary_reason,
         "reasons_list": reasons,
