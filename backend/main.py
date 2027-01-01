@@ -256,10 +256,36 @@ def submit_vitals(data: VitalsInput):
         flags_json
     ))
 
+    # Also transmit to Hospital Twin AI Diagnosis Review queue
+    hospital_assessment_id = None
+    try:
+        pat_row = patient_res[0] if patient_res else {}
+        pat_name = pat_row.get("name") or f"Patient {data.patient_id}"
+        pat_age = int(pat_row.get("age") or 35)
+        pat_gender = pat_row.get("gender") or "Male"
+        pat_cond = pat_row.get("existing_conditions") or ""
+        assess_res = assess_patient_for_bed(PatientAssessmentInput(
+            patient_name=pat_name,
+            age=max(0, min(120, pat_age)),
+            gender=pat_gender,
+            symptoms=data.symptoms or "Routine vital monitoring",
+            heart_rate=data.heart_rate,
+            spo2=data.spo2,
+            bp_systolic=data.bp_systolic,
+            bp_diastolic=data.bp_diastolic,
+            temperature=data.temperature,
+            condition=pat_cond,
+            emergency_severity="Auto",
+        ))
+        hospital_assessment_id = assess_res.get("assessment_id")
+    except Exception as exc:
+        print(f"Warning: could not forward vitals to ai_assessments: {exc}")
+
     return {
         "success": True,
         "input_vitals": data.model_dump(),
         "ai_evaluation": analysis,
+        "assessment_id": hospital_assessment_id,
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     }
 

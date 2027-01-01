@@ -218,13 +218,6 @@
       </header>
 
       <main class="hms-content">
-        <!-- ESP32 Bedside Emergency Call Alert Banner -->
-        <div id="bedsideEmergencyBanner" style="display:none; background:#FEF2F2; border:2px solid #EF4444; border-radius:12px; padding:0.9rem 1.2rem; margin-bottom:1rem; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
-          <div style="color:#991B1B; font-size:0.92rem;">
-            <strong>🚨 BEDSIDE EMERGENCY CALL:</strong> <span id="bedsideEmergencyText">Emergency button pressed at bedside!</span>
-          </div>
-          <button type="button" class="hms-btn hms-btn-danger hms-btn-sm" onclick="clearBedsideEmergency()">✓ Acknowledge &amp; Clear</button>
-        </div>
 
         <!-- ==================== VIEW 1: DASHBOARD ==================== -->
         <section id="view-dashboard" class="hms-view active">
@@ -274,7 +267,7 @@
             <div class="hms-card-header">
               <div>
                 <div class="hms-card-title">🩺 Intelligent Patient Admission & AI Triage Workflow</div>
-                <div style="font-size:0.8rem; color:#64748B;">IoT / Manual Vitals &rarr; AI Assessment &rarr; Bed Choice &rarr; Doctor Choice &rarr; Staff Confirmation &rarr; Doctor Review</div>
+                <div style="font-size:0.8rem; color:#64748B;">Manual Vitals &rarr; AI Assessment &rarr; Bed Choice &rarr; Doctor Choice &rarr; Staff Confirmation &rarr; Doctor Review</div>
               </div>
               <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
                 <select id="admSyncPatientSelect" class="form-control" style="width:auto; padding:0.35rem 0.65rem; font-size:0.8rem;" title="Select Patient from Patient Portal"></select>
@@ -460,8 +453,8 @@
           <!-- Integrated Patient Bridge -->
           <div class="hms-card">
             <div class="hms-card-header">
-              <div class="hms-card-title">🔗 Live IoT Patient Risk-to-Resource Bridge</div>
-              <button id="refreshBridgeBtn" type="button" class="hms-btn hms-btn-outline hms-btn-sm">↻ Sync IoT Patient</button>
+              <div class="hms-card-title">🔗 Live Patient Risk-to-Resource Bridge</div>
+              <button id="refreshBridgeBtn" type="button" class="hms-btn hms-btn-outline hms-btn-sm">↻ Sync Patient</button>
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem;">
               <div style="background:#F8FAFC; padding:1rem; border-radius:10px; border:1px solid #E2E8F0;">
@@ -608,8 +601,8 @@
         <section id="view-patients" class="hms-view">
           <div class="hms-card">
             <div class="hms-card-header">
-              <div class="hms-card-title">📡 Connected Patient Digital Twins (ESP32 / IoT Telemetry)</div>
-              <a href="/patient" class="hms-btn hms-btn-primary hms-btn-sm">Open Patient IoT Portal &rarr;</a>
+              <div class="hms-card-title">📡 Connected Patient Digital Twins (Patient Telemetry)</div>
+              <a href="/patient" class="hms-btn hms-btn-primary hms-btn-sm">Open Patient Portal &rarr;</a>
             </div>
             <div style="overflow-x:auto;">
               <table class="twin-table">
@@ -789,6 +782,6 @@
   </div>
 
   <script src="/static/js/api.js?v=18"></script>
-  <script src="/static/js/hospital.js?v=23"></script>
+  <script src="/static/js/hospital.js?v=24"></script>
 </body>
 </html>

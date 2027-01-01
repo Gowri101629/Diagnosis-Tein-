@@ -50,39 +50,7 @@ async function initHospitalDataAfterAuth() {
   await loadForecast();
   await loadScenarioComparison();
   await loadIntegratedBridge();
-  startBedsideEmergencyPolling();
 }
-
-function startBedsideEmergencyPolling() {
-  pollBedsideEmergency();
-  setInterval(pollBedsideEmergency, 4000);
-}
-
-async function pollBedsideEmergency() {
-  try {
-    const res = await fetch('/api/iot/bedside-display');
-    if (!res.ok) return;
-    const data = await res.json();
-    const banner = document.getElementById('bedsideEmergencyBanner');
-    const txt = document.getElementById('bedsideEmergencyText');
-    if (!banner || !txt) return;
-    if (data.emergency_active) {
-      const em = data.emergency || {};
-      txt.textContent = `Bed ${em.bed_id || data.bed_id} (${em.patient_name || data.patient_name}) triggered emergency call at ${em.triggered_at || 'now'} • Vitals: ${data.vitals_line}`;
-      banner.style.display = 'flex';
-    } else {
-      banner.style.display = 'none';
-    }
-  } catch (_) {}
-}
-
-window.clearBedsideEmergency = async function() {
-  try {
-    await fetch('/api/iot/emergency-call/clear', { method: 'POST' });
-    const banner = document.getElementById('bedsideEmergencyBanner');
-    if (banner) banner.style.display = 'none';
-  } catch (_) {}
-};
 
 // ---------------- Sidebar Navigation ----------------
 function initSidebarNavigation() {
@@ -1046,7 +1014,7 @@ function buildReviewCardHtml(a) {
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:0.7rem; margin-bottom:0.8rem; font-size:0.82rem;">
         <div style="background:#F8FAFC; padding:0.7rem; border-radius:8px; border:1px solid #E2E8F0;">
-          <strong>Patient &amp; IoT Vitals:</strong><br>
+          <strong>Patient Vitals:</strong><br>
           HR: ${a.heart_rate} bpm | SpO2: ${a.spo2}% | BP: ${a.bp_systolic}/${a.bp_diastolic} | Temp: ${a.temperature}°C<br>
           <strong>Symptoms:</strong> ${a.symptoms}
         </div>
